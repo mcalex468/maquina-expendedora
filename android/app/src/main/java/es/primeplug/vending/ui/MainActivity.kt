@@ -92,6 +92,7 @@ class MainActivity : Activity() {
             if (!busy && adsLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
                 if (cart.isNotEmpty()) {
                     cart.clear()
+                    closeCartSheet()
                     showStore()
                 }
                 showAds()
@@ -588,17 +589,141 @@ class MainActivity : Activity() {
         txt.addView(label(euros(price.total), 36f, pal.text, bold = true))
         if (price.savings > 0.001) txt.addView(label("Ahorras ${euros(price.savings)} con ofertas", 18f, pal.accent, bold = true))
         bar.addView(txt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        val clear = pill("Vaciar", mix(pal.surface, pal.text, 0.08f), pal.text, 20f)
-        clear.setOnClickListener {
-            cart.clear()
-            showStore()
-        }
-        bar.addView(clear, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(12) })
+        val view = pill("Ver cesta", mix(pal.surface, pal.text, 0.08f), pal.text, 20f)
+        view.setOnClickListener { showCartSheet() }
+        txt.setOnClickListener { showCartSheet() }
+        bar.addView(view, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(12) })
         val pay = pill("Pagar", pal.button, pal.buttonText, 26f)
         pay.setPadding(dp(44), dp(22), dp(44), dp(22))
         pay.setOnClickListener { buy(cart.toMap(), null) }
         bar.addView(pay)
         return bar
+    }
+
+    /** Hoja con el contenido de la cesta: sumar, quitar de uno en uno o vaciar. */
+    private var cartSheet: FrameLayout? = null
+
+    private fun closeCartSheet() {
+        cartSheet?.let { root.removeView(it) }
+        cartSheet = null
+    }
+
+    private fun showCartSheet(animate: Boolean = true) {
+        closeCartSheet()
+        if (cart.isEmpty()) {
+            showStore()
+            return
+        }
+        val unit = { pid: Int -> catalog.product(pid)?.price ?: 0.0 }
+        val price = priceCart(cart, unit, catalog.offers)
+        val stockOf = catalog.visibleProducts().associate { it.first.id to it.second }
+
+        val dim = FrameLayout(this)
+        dim.setBackgroundColor(Color.argb(140, 0, 0, 0))
+        dim.isClickable = true
+        dim.setOnClickListener { closeCartSheet() }
+
+        val sheet = LinearLayout(this)
+        sheet.orientation = LinearLayout.VERTICAL
+        sheet.isClickable = true // que tocar dentro no cierre
+        sheet.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(pal.background)
+            val r = dp(36).toFloat()
+            cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        }
+        sheet.setPadding(dp(32), dp(28), dp(32), dp(36))
+
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.addView(label("Tu cesta", 36f, pal.text, bold = true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val close = pill("✕", pal.surface, pal.text, 24f)
+        close.setOnClickListener { closeCartSheet() }
+        head.addView(close, LinearLayout.LayoutParams(dp(72), dp(72)))
+        sheet.addView(head)
+
+        val list = LinearLayout(this)
+        list.orientation = LinearLayout.VERTICAL
+        for ((pid, q) in cart.entries.toList()) {
+            val p = catalog.product(pid) ?: continue
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.background = rounded(pal.surface, 24)
+            row.setPadding(dp(14), dp(14), dp(18), dp(14))
+            row.addView(imageBox(p.imageUrl, p.name, 18), LinearLayout.LayoutParams(dp(110), dp(110)))
+            val t = LinearLayout(this)
+            t.orientation = LinearLayout.VERTICAL
+            t.setPadding(dp(18), 0, dp(12), 0)
+            t.addView(label(p.name, 24f, pal.text, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+            t.addView(label(euros(p.price) + (if (q > 1) "  ·  ${q} × = ${euros(p.price * q)}" else ""), 20f, pal.muted))
+            row.addView(t, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+
+            val minus = pill("−", mix(pal.surface, pal.text, 0.08f), pal.text, 28f)
+            minus.setOnClickListener {
+                if (q > 1) cart[pid] = q - 1 else cart.remove(pid)
+                showStore()
+                showCartSheet(animate = false)
+            }
+            row.addView(minus, LinearLayout.LayoutParams(dp(76), dp(76)))
+            row.addView(label("$q", 28f, pal.text, bold = true, center = true), LinearLayout.LayoutParams(dp(60), WRAP_CONTENT))
+            val canAdd = q < (stockOf[pid] ?: 0) && cartCount() < catalog.visual.maxCartItems
+            val plus = pill("+", if (canAdd) pal.button else mix(pal.surface, pal.text, 0.08f), if (canAdd) pal.buttonText else pal.muted, 28f)
+            if (canAdd) plus.setOnClickListener {
+                cart[pid] = q + 1
+                showStore()
+                showCartSheet(animate = false)
+            }
+            row.addView(plus, LinearLayout.LayoutParams(dp(76), dp(76)))
+            list.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
+        }
+        for ((o, n) in price.applied) {
+            list.addView(label("✓ Oferta aplicada: ${o.name}" + (if (n > 1) " × $n" else ""), 20f, pal.accent, bold = true).apply {
+                setPadding(dp(6), dp(16), 0, 0)
+            })
+        }
+        val sc = ScrollView(this)
+        sc.addView(list)
+        sheet.addView(sc, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+
+        val totalRow = LinearLayout(this)
+        totalRow.orientation = LinearLayout.HORIZONTAL
+        totalRow.gravity = Gravity.CENTER_VERTICAL
+        totalRow.setPadding(0, dp(24), 0, dp(20))
+        val tt = LinearLayout(this)
+        tt.orientation = LinearLayout.VERTICAL
+        tt.addView(label("Total", 20f, pal.muted))
+        tt.addView(label(euros(price.total), 44f, pal.text, bold = true))
+        if (price.savings > 0.001) tt.addView(label("Ahorras ${euros(price.savings)}", 20f, pal.accent, bold = true))
+        totalRow.addView(tt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val empty = pill("Vaciar cesta", mix(pal.surface, pal.text, 0.08f), Color.parseColor("#FF3B30"), 20f)
+        empty.setOnClickListener {
+            cart.clear()
+            closeCartSheet()
+            showStore()
+        }
+        totalRow.addView(empty)
+        sheet.addView(totalRow)
+
+        val pay = pill("Pagar ${euros(price.total)}", pal.button, pal.buttonText, 30f)
+        pay.setPadding(dp(40), dp(28), dp(40), dp(28))
+        pay.setOnClickListener {
+            closeCartSheet()
+            buy(cart.toMap(), null)
+        }
+        sheet.addView(pay, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        val maxH = (resources.displayMetrics.heightPixels * 0.78f).toInt()
+        dim.addView(sheet, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+        sheet.post {
+            if (sheet.height > maxH) sheet.layoutParams = (sheet.layoutParams as FrameLayout.LayoutParams).apply { height = maxH }
+        }
+        if (animate) {
+            sheet.translationY = dp(400).toFloat()
+            sheet.animate().translationY(0f).setDuration(220).start()
+        }
+        root.addView(dim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        cartSheet = dim
     }
 
     // ---------------------------------------------------------------- pie
