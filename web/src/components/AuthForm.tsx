@@ -32,7 +32,7 @@ export function AuthForm({
           />
         </div>
       ))}
-      {state?.error && <p className="text-sm font-medium text-red-600">{state.error}</p>}
+      {state?.error && <p className="text-[14px] font-medium text-sys-red">{state.error}</p>}
       <button className="btn-primary w-full py-3" disabled={pending}>
         {pending ? "Un momento..." : submit}
       </button>

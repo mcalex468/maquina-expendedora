@@ -12,7 +12,7 @@ export async function createMachine(form: FormData) {
   await requireSection("maquinas");
   const name = String(form.get("name") ?? "").trim() || "Nueva máquina";
   const rows = grid(form.get("grid_rows"), 5);
-  const cols = grid(form.get("grid_cols"), 10);
+  const cols = grid(form.get("grid_cols"), 3);
   const id = await tx(async (c) => {
     const r = await c.query(
       "INSERT INTO machines (name, code, location, grid_rows, grid_cols, token) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
@@ -29,7 +29,7 @@ export async function updateMachine(form: FormData) {
   await requireSection("maquinas");
   const id = Number(form.get("id"));
   const rows = grid(form.get("grid_rows"), 5);
-  const cols = grid(form.get("grid_cols"), 10);
+  const cols = grid(form.get("grid_cols"), 3);
   const ui = {
     welcome: String(form.get("welcome") ?? "").trim(),
     footer: String(form.get("footer") ?? "").trim(),
@@ -51,6 +51,11 @@ export async function updateMachine(form: FormData) {
       ]
     );
     await createLanes(c, id, rows, cols); // anade los carriles nuevos si se amplia la cuadricula
+    // y quita los que ya no existen si se reduce (los que tengan producto se quedan sin producto)
+    await c.query(
+      "DELETE FROM lanes WHERE machine_id = $1 AND (lane / 100 > $2 OR lane % 100 > $3)",
+      [id, rows, cols]
+    );
   });
   revalidatePath(`/maquinas/${id}`);
   revalidatePath("/maquinas");

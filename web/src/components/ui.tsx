@@ -1,5 +1,13 @@
 import Link from "next/link";
 
+export function Wordmark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`text-[19px] font-bold tracking-[0.18em] text-ink ${className}`}>
+      PRIME<span className="text-brand-500">PLUG</span>
+    </span>
+  );
+}
+
 export function PageHeader({
   title,
   subtitle,
@@ -10,22 +18,38 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-[30px] font-semibold leading-tight tracking-tightest text-ink md:text-[34px]">{title}</h1>
+        {subtitle && <p className="mt-1.5 max-w-2xl text-[15px] text-ink-3">{subtitle}</p>}
       </div>
       {action}
     </div>
   );
 }
 
-export function Badge({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+type Tone = "neutral" | "green" | "orange" | "red" | "blue" | "brand";
+
+const TONES: Record<Tone, { pill: string; dot: string }> = {
+  neutral: { pill: "bg-black/[0.05] text-ink-2", dot: "bg-ink-4" },
+  green: { pill: "bg-sys-green/15 text-[#1f8a3b]", dot: "bg-sys-green" },
+  orange: { pill: "bg-sys-orange/15 text-[#b35f00]", dot: "bg-sys-orange" },
+  red: { pill: "bg-sys-red/10 text-[#d70015]", dot: "bg-sys-red" },
+  blue: { pill: "bg-sys-blue/10 text-sys-blue", dot: "bg-sys-blue" },
+  brand: { pill: "bg-brand-100 text-brand-700", dot: "bg-brand-500" },
+};
+
+export function Badge({ children, tone = "neutral", dot = false }: { children: React.ReactNode; tone?: Tone; dot?: boolean }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${TONES[tone].pill}`}>
+      {dot && <span className={`h-1.5 w-1.5 rounded-full ${TONES[tone].dot}`} />}
       {children}
     </span>
   );
+}
+
+export function Dot({ tone }: { tone: Tone }) {
+  return <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${TONES[tone].dot}`} />;
 }
 
 export function Stat({
@@ -33,39 +57,50 @@ export function Stat({
   value,
   hint,
   href,
-  tone = "default",
+  tone = "neutral",
 }: {
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
   href?: string;
-  tone?: "default" | "good" | "bad" | "brand";
+  tone?: Tone;
 }) {
   const color = {
-    default: "text-slate-900",
-    good: "text-emerald-600",
-    bad: "text-red-600",
+    neutral: "text-ink",
+    green: "text-[#1f8a3b]",
+    orange: "text-[#b35f00]",
+    red: "text-[#d70015]",
+    blue: "text-sys-blue",
     brand: "text-brand-600",
   }[tone];
   const body = (
-    <div className="card h-full transition hover:shadow-md">
-      <div className="text-sm font-medium text-slate-500">{label}</div>
-      <div className={`mt-2 text-3xl font-bold ${color}`}>{value}</div>
-      {hint && <div className="mt-1 text-xs text-slate-500">{hint}</div>}
+    <div className="card h-full transition duration-300 hover:-translate-y-0.5 hover:shadow-lift">
+      <div className="text-[13px] font-medium text-ink-3">{label}</div>
+      <div className={`mt-2 text-[32px] font-semibold leading-none tracking-tightest ${color}`}>{value}</div>
+      {hint && <div className="mt-2 text-[13px] text-ink-4">{hint}</div>}
     </div>
   );
   return href ? <Link href={href}>{body}</Link> : body;
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">{children}</div>;
+  return <div className="rounded-2.5xl border border-dashed border-hairline bg-white/50 p-12 text-center text-[15px] text-ink-3">{children}</div>;
 }
 
 export function Notice({ children, tone = "info" }: { children: React.ReactNode; tone?: "info" | "ok" | "error" }) {
   const c = {
-    info: "border-brand-200 bg-brand-50 text-brand-900",
-    ok: "border-emerald-200 bg-emerald-50 text-emerald-900",
-    error: "border-red-200 bg-red-50 text-red-900",
+    info: "bg-sys-blue/[0.07] text-[#0058b0]",
+    ok: "bg-sys-green/10 text-[#1f7a36]",
+    error: "bg-sys-red/[0.08] text-[#c4001a]",
   }[tone];
-  return <div className={`mb-4 rounded-xl border px-4 py-3 text-sm ${c}`}>{children}</div>;
+  return <div className={`mb-6 rounded-2xl px-4 py-3 text-[14px] ${c}`}>{children}</div>;
+}
+
+export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex items-center justify-between gap-2">
+      <h2 className="text-[17px] font-semibold tracking-tight">{children}</h2>
+      {action}
+    </div>
+  );
 }

@@ -7,16 +7,18 @@ export type SectionKey =
   | "maquinas"
   | "usuarios";
 
-export type Section = { key: SectionKey; label: string; href: string; icon: string; adminOnly?: boolean };
+import type { IconName } from "@/components/Icon";
+
+export type Section = { key: SectionKey; label: string; href: string; icon: IconName; adminOnly?: boolean };
 
 export const SECTIONS: Section[] = [
-  { key: "inicio", label: "Inicio", href: "/", icon: "🏠" },
-  { key: "stock", label: "Stock de máquina", href: "/stock", icon: "📦" },
-  { key: "productos", label: "Productos", href: "/productos", icon: "🛍️" },
-  { key: "categorias", label: "Categorías", href: "/categorias", icon: "🏷️" },
-  { key: "pedidos", label: "Pedidos", href: "/pedidos", icon: "🧾" },
-  { key: "maquinas", label: "Máquinas", href: "/maquinas", icon: "🖥️" },
-  { key: "usuarios", label: "Usuarios", href: "/usuarios", icon: "👥", adminOnly: true },
+  { key: "inicio", label: "Inicio", href: "/", icon: "house" },
+  { key: "stock", label: "Stock de máquina", href: "/stock", icon: "package" },
+  { key: "productos", label: "Productos", href: "/productos", icon: "bag" },
+  { key: "categorias", label: "Categorías", href: "/categorias", icon: "tags" },
+  { key: "pedidos", label: "Pedidos", href: "/pedidos", icon: "receipt" },
+  { key: "maquinas", label: "Máquinas", href: "/maquinas", icon: "monitor" },
+  { key: "usuarios", label: "Usuarios", href: "/usuarios", icon: "users", adminOnly: true },
 ];
 
 /** Secciones que puede tener un reponedor (las marca el admin). */

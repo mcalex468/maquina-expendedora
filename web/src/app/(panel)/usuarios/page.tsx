@@ -90,15 +90,15 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-semibold">
-                  {u.name} {u.id === me.id && <span className="text-xs text-slate-500">(tú)</span>}
+                  {u.name} {u.id === me.id && <span className="text-[12px] font-normal text-ink-4">(tú)</span>}
                 </div>
-                <div className="text-xs text-slate-500">{u.email}</div>
+                <div className="text-[13px] text-ink-4">{u.email}</div>
               </div>
               <div className="flex gap-2">
-                <Badge className={u.role === "admin" ? "bg-brand-100 text-brand-700" : "bg-slate-100 text-slate-700"}>
+                <Badge tone={u.role === "admin" ? "brand" : "neutral"}>
                   {u.role === "admin" ? "Admin" : "Reponedor"}
                 </Badge>
-                {!u.active && <Badge className="bg-red-100 text-red-700">Desactivado</Badge>}
+                {!u.active && <Badge tone="red">Desactivado</Badge>}
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -134,7 +134,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
       </div>
 
       <form action={createUser} className="card mt-6 max-w-3xl space-y-3">
-        <h2 className="font-semibold">+ Nuevo usuario</h2>
+        <h2 className="text-[17px] font-semibold">Nuevo usuario</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label">Nombre</label>
@@ -161,7 +161,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
           <Perms selected={DEFAULT_REPONEDOR} />
         </div>
         <button className="btn-primary">Crear usuario</button>
-        <p className="text-xs text-slate-500">
+        <p className="text-[12px] text-ink-4">
           Secciones disponibles: {SECTIONS.map((s) => s.label).join(", ")}. «Usuarios» solo la ven los admin.
         </p>
       </form>

@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS machines (
   model text NOT NULL DEFAULT 'VM-M04',
   location text NOT NULL DEFAULT '',
   grid_rows int NOT NULL DEFAULT 5,
-  grid_cols int NOT NULL DEFAULT 10,
+  grid_cols int NOT NULL DEFAULT 3,
   token text UNIQUE NOT NULL,
   last_seen timestamptz,
   status jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -147,6 +147,17 @@ CREATE TABLE IF NOT EXISTS sales (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS sales_created_idx ON sales (created_at DESC);
+
+-- La VM-M04 tiene 15 carriles (101-103 ... 501-503): corrige una vez las maquinas creadas con 5x10
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'migr_vm04_15') THEN
+    UPDATE machines SET grid_cols = 3 WHERE model = 'VM-M04' AND grid_cols = 10;
+    DELETE FROM lanes l USING machines m
+     WHERE l.machine_id = m.id AND m.model = 'VM-M04' AND (l.lane % 100) > m.grid_cols AND l.product_id IS NULL;
+    INSERT INTO app_settings (key, value) VALUES ('migr_vm04_15', '1');
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS restocks (
   id bigserial PRIMARY KEY,

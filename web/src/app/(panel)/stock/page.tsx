@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireSection, can } from "@/lib/auth";
 import { lanes as getLanes, machines, products } from "@/lib/data";
 import { fecha, isOnline } from "@/lib/format";
-import { Empty, PageHeader } from "@/components/ui";
+import { Badge, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import { query } from "@/lib/db";
 import { StockGrid } from "./StockGrid";
 
@@ -17,7 +17,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         <Empty>
           No hay máquinas.{" "}
           {can(user, "maquinas") && (
-            <Link className="font-semibold text-brand-600" href="/maquinas">
+            <Link className="text-sys-blue hover:underline" href="/maquinas">
               Añade una
             </Link>
           )}
@@ -41,7 +41,7 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title="Stock de máquina"
-        subtitle="Toca un carril para asignar producto, capacidad y unidades. Lo que pongas aquí es lo que la máquina venderá."
+        subtitle="Toca un carril para cambiar su producto o sus unidades. Lo que ves aquí es lo que la máquina venderá."
         action={
           ms.length > 1 ? (
             <div className="flex flex-wrap gap-2">
@@ -56,9 +56,9 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
               ))}
             </div>
           ) : (
-            <div className="text-sm text-slate-500">
-              {machine.name} · {isOnline(machine.last_seen) ? "🟢 online" : "🔴 sin conexión"}
-            </div>
+            <Badge tone={isOnline(machine.last_seen) ? "green" : "red"} dot>
+              {machine.name} · {isOnline(machine.last_seen) ? "Online" : "Sin conexión"}
+            </Badge>
           )
         }
       />
@@ -71,12 +71,12 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
         products={prods.map((p) => ({ id: p.id, name: p.name, price: p.price, image: p.image_url, category: p.category_name }))}
       />
 
-      <div className="card mt-6">
-        <h2 className="mb-3 font-semibold">Últimas reposiciones</h2>
+      <div className="card mt-10">
+        <SectionTitle>Últimas reposiciones</SectionTitle>
         {history.length === 0 ? (
-          <p className="text-sm text-slate-500">Todavía no hay reposiciones.</p>
+          <p className="text-[14px] text-ink-3">Todavía no hay reposiciones.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="-mx-6 overflow-x-auto">
             <table className="table">
               <thead>
                 <tr>

@@ -4,6 +4,8 @@ import { can, getSession } from "@/lib/auth";
 import { SECTIONS } from "@/lib/sections";
 import { logout } from "../login/actions";
 import { NavLinks } from "@/components/NavLinks";
+import { Icon } from "@/components/Icon";
+import { Wordmark } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -11,13 +13,26 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const user = await getSession();
   if (!user) redirect("/login");
   const links = SECTIONS.filter((s) => can(user, s.key)).map(({ href, label, icon }) => ({ href, label, icon }));
+  const initials = user.name
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
-  const footer = (
-    <div className="border-t border-white/10 p-4 text-sm">
-      <div className="font-semibold text-white">{user.name}</div>
-      <div className="text-xs text-brand-200">{user.role === "admin" ? "Administrador" : "Reponedor"}</div>
-      <form action={logout} className="mt-3">
-        <button className="text-xs font-semibold text-brand-200 underline hover:text-white">Cerrar sesión</button>
+  const account = (
+    <div className="flex items-center gap-3 border-t border-hairline/60 p-4">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-[13px] font-semibold text-white">
+        {initials}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[14px] font-medium">{user.name}</div>
+        <div className="text-[12px] text-ink-4">{user.role === "admin" ? "Administrador" : "Reponedor"}</div>
+      </div>
+      <form action={logout}>
+        <button className="rounded-full p-2 text-ink-4 transition hover:bg-black/[0.05] hover:text-ink" title="Cerrar sesión">
+          <Icon name="logout" />
+        </button>
       </form>
     </div>
   );
@@ -25,29 +40,33 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen md:flex">
       {/* Escritorio: barra lateral */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-brand-900 md:flex">
-        <Link href="/" className="px-6 py-6 text-2xl font-black tracking-widest text-white">
-          PRIMEPLUG
+      <aside className="glass sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-hairline/60 md:flex">
+        <Link href="/" className="px-6 pb-6 pt-7">
+          <Wordmark />
         </Link>
-        <nav className="flex-1 px-3">
+        <nav className="flex-1 overflow-y-auto px-3">
           <NavLinks links={links} />
         </nav>
-        {footer}
+        {account}
       </aside>
 
-      {/* Movil: barra superior con menu desplegable */}
-      <details className="group sticky top-0 z-20 bg-brand-900 md:hidden">
+      {/* Movil: barra superior translucida con menu desplegable */}
+      <details className="glass group sticky top-0 z-30 border-b border-hairline/60 md:hidden">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3">
-          <span className="text-xl font-black tracking-widest text-white">PRIMEPLUG</span>
-          <span className="rounded-lg bg-white/10 px-3 py-1 text-sm font-semibold text-white">Menú</span>
+          <Wordmark />
+          <span className="rounded-full p-2 text-ink-2 hover:bg-black/[0.05]">
+            <Icon name="menu" size={20} />
+          </span>
         </summary>
         <nav className="px-3 pb-3">
           <NavLinks links={links} />
         </nav>
-        {footer}
+        {account}
       </details>
 
-      <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { requireSection, can } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { machines } from "@/lib/data";
 import { euros, fecha, isOnline, RESULTS } from "@/lib/format";
-import { Badge, PageHeader, Stat } from "@/components/ui";
+import { Badge, PageHeader, SectionTitle, Stat } from "@/components/ui";
 
 export default async function Inicio() {
   const user = await requireSection("inicio");
@@ -50,43 +50,43 @@ export default async function Inicio() {
         <Stat
           label="Máquinas online"
           value={`${online} / ${ms.length}`}
-          tone={online === ms.length && ms.length > 0 ? "good" : "bad"}
+          tone={online === ms.length && ms.length > 0 ? "green" : "red"}
           hint={online < ms.length ? "Alguna máquina no está conectada" : "Todas conectadas"}
           href={can(user, "maquinas") ? "/maquinas" : undefined}
         />
         {showMoney && (
-          <Stat label="Ventas de hoy" value={euros(t.total)} tone="brand" hint={`${t.n} ${t.n === 1 ? "venta" : "ventas"} · beneficio ${euros(t.profit)}`} href="/pedidos" />
+          <Stat label="Ventas de hoy" value={euros(t.total)} tone="neutral" hint={`${t.n} ${t.n === 1 ? "venta" : "ventas"} · beneficio ${euros(t.profit)}`} href="/pedidos" />
         )}
         <Stat
           label="Carriles agotados"
           value={empty[0].n}
-          tone={empty[0].n > 0 ? "bad" : "good"}
+          tone={empty[0].n > 0 ? "red" : "green"}
           hint={`${empty[0].low} con poco stock`}
           href={can(user, "stock") ? "/stock" : undefined}
         />
         <Stat
           label="Incidencias hoy"
           value={t.failed}
-          tone={t.failed > 0 ? "bad" : "good"}
+          tone={t.failed > 0 ? "red" : "neutral"}
           hint="Productos que no cayeron (cobro anulado)"
           href={showMoney ? "/pedidos?resultado=DISPENSE_FAILED" : undefined}
         />
       </div>
 
       {showMoney && (
-        <div className="mt-6 grid gap-6 lg:grid-cols-5">
+        <div className="mt-8 grid gap-6 lg:grid-cols-5">
           <div className="card lg:col-span-3">
-            <h2 className="mb-4 font-semibold">Ventas de los últimos 7 días</h2>
-            <div className="flex h-48 items-end gap-2">
+            <SectionTitle>Ventas de los últimos 7 días</SectionTitle>
+            <div className="flex h-52 items-end gap-3">
               {days.map((d) => (
                 <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
-                  <div className="text-xs font-semibold text-slate-600">{Number(d.total) > 0 ? euros(d.total) : ""}</div>
+                  <div className="text-[11px] font-medium text-ink-3">{Number(d.total) > 0 ? euros(d.total) : ""}</div>
                   <div
-                    className="w-full rounded-t-lg bg-brand-500"
-                    style={{ height: `${Math.max(2, (Number(d.total) / max) * 150)}px`, opacity: Number(d.total) > 0 ? 1 : 0.2 }}
+                    className={`w-full rounded-lg ${Number(d.total) > 0 ? "bg-gradient-to-t from-brand-600 to-brand-500" : "bg-black/[0.06]"}`}
+                    style={{ height: `${Math.max(4, (Number(d.total) / max) * 160)}px` }}
                     title={`${d.n} ventas`}
                   />
-                  <div className="text-xs text-slate-500">
+                  <div className="text-[11px] capitalize text-ink-4">
                     {new Date(d.day + "T12:00:00").toLocaleDateString("es-ES", { weekday: "short", day: "numeric" })}
                   </div>
                 </div>
@@ -94,25 +94,28 @@ export default async function Inicio() {
             </div>
           </div>
           <div className="card lg:col-span-2">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-semibold">Últimos pedidos</h2>
-              <Link href="/pedidos" className="text-sm font-semibold text-brand-600">
-                Ver todos
-              </Link>
-            </div>
+            <SectionTitle
+              action={
+                <Link href="/pedidos" className="text-[14px] text-sys-blue hover:underline">
+                  Ver todos
+                </Link>
+              }
+            >
+              Últimos pedidos
+            </SectionTitle>
             {recent.length === 0 ? (
-              <p className="text-sm text-slate-500">Aún no hay ventas registradas.</p>
+              <p className="text-[14px] text-ink-3">Aún no hay ventas registradas.</p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-hairline/50">
                 {recent.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-[14px]">
                     <div className="min-w-0">
                       <div className="truncate font-medium">{s.product_name || `Carril ${s.lane}`}</div>
-                      <div className="text-xs text-slate-500">{fecha(s.created_at)}</div>
+                      <div className="text-[12px] text-ink-4">{fecha(s.created_at)}</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-semibold">{euros(s.price)}</div>
-                      <Badge className={RESULTS[s.result]?.color}>{RESULTS[s.result]?.label ?? s.result}</Badge>
+                      <div className="mb-1 font-semibold">{euros(s.price)}</div>
+                      <Badge tone={RESULTS[s.result]?.tone}>{RESULTS[s.result]?.label ?? s.result}</Badge>
                     </div>
                   </li>
                 ))}

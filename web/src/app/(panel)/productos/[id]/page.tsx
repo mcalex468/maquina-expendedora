@@ -4,6 +4,7 @@ import { requireSection } from "@/lib/auth";
 import { categories, products } from "@/lib/data";
 import { Notice, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { Icon } from "@/components/Icon";
 import { deleteProduct, saveProduct } from "../actions";
 
 export default async function ProductoPage({
@@ -28,13 +29,14 @@ export default async function ProductoPage({
         title={isNew ? "Nuevo producto" : p!.name}
         action={
           <Link href="/productos" className="btn-secondary">
-            ← Volver
+            <Icon name="back" />
+            Productos
           </Link>
         }
       />
       {error && <Notice tone="error">{error}</Notice>}
 
-      <form action={saveProduct} className="card max-w-2xl space-y-4">
+      <form action={saveProduct} className="card max-w-2xl space-y-5 p-8">
         <input type="hidden" name="id" value={p?.id ?? ""} />
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="sm:col-span-2">
@@ -77,12 +79,12 @@ export default async function ProductoPage({
         </div>
 
         <div className="grid items-start gap-4 sm:grid-cols-[96px_1fr]">
-          <div className="h-24 w-24 overflow-hidden rounded-xl bg-brand-50">
+          <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-canvas">
             {p?.image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.image_url} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full items-center justify-center text-3xl">🖼️</div>
+              <Icon name="image" size={26} className="text-ink-4" />
             )}
           </div>
           <div className="space-y-2">
@@ -92,10 +94,10 @@ export default async function ProductoPage({
               name="image_file"
               accept="image/*"
               disabled={!hasBlob}
-              className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-100 file:px-3 file:py-2 file:font-semibold file:text-brand-700"
+              className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-black/[0.05] file:px-4 file:py-2 file:text-[13px] file:font-medium file:text-ink"
             />
             {!hasBlob && (
-              <p className="text-xs text-slate-500">Para subir fotos hay que conectar un Blob store en Vercel. Mientras, puedes pegar una URL:</p>
+              <p className="text-[12px] text-ink-4">Para subir fotos hay que conectar un Blob store en Vercel. Mientras, puedes pegar una URL:</p>
             )}
             <input name="image_url" defaultValue={p?.image_url} className="input" placeholder="https://... (URL de la imagen)" />
           </div>
@@ -124,7 +126,7 @@ export default async function ProductoPage({
         <form action={deleteProduct} className="mt-6 max-w-2xl">
           <input type="hidden" name="id" value={p.id} />
           <ConfirmButton
-            className="btn-secondary text-red-600"
+            className="btn-danger"
             message={`¿Borrar "${p.name}"? Los carriles que lo tengan quedarán vacíos. Si solo quieres dejar de venderlo, mejor desmarca "Visible en la máquina".`}
           >
             Borrar producto

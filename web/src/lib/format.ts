@@ -14,13 +14,13 @@ export const fecha = (d: Date | string | null | undefined) =>
       })
     : "—";
 
-export const RESULTS: Record<string, { label: string; color: string }> = {
-  OK: { label: "Cobrada", color: "bg-emerald-100 text-emerald-800" },
-  DENIED: { label: "Pago denegado", color: "bg-amber-100 text-amber-800" },
-  PAY_TIMEOUT: { label: "Sin pago", color: "bg-slate-100 text-slate-700" },
-  CANCELLED: { label: "Cancelada", color: "bg-slate-100 text-slate-700" },
-  DISPENSE_FAILED: { label: "No cayó (anulada)", color: "bg-red-100 text-red-800" },
-  UNAVAILABLE: { label: "Máquina no disponible", color: "bg-slate-100 text-slate-700" },
+export const RESULTS: Record<string, { label: string; tone: "green" | "orange" | "red" | "neutral" }> = {
+  OK: { label: "Cobrada", tone: "green" },
+  DENIED: { label: "Pago denegado", tone: "orange" },
+  PAY_TIMEOUT: { label: "Sin pago", tone: "neutral" },
+  CANCELLED: { label: "Cancelada", tone: "neutral" },
+  DISPENSE_FAILED: { label: "No cayó · anulada", tone: "red" },
+  UNAVAILABLE: { label: "No disponible", tone: "neutral" },
 };
 
 /** Una maquina esta online si ha sincronizado en los ultimos 3 minutos. */

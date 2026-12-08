@@ -3,7 +3,7 @@ import { requireSection } from "@/lib/auth";
 import { machines } from "@/lib/data";
 import { query } from "@/lib/db";
 import { euros, fecha, isOnline } from "@/lib/format";
-import { Badge, PageHeader } from "@/components/ui";
+import { Badge, Dot, PageHeader } from "@/components/ui";
 import { createMachine } from "./actions";
 
 export default async function MaquinasPage() {
@@ -29,46 +29,46 @@ export default async function MaquinasPage() {
           const s = st.get(m.id);
           const online = isOnline(m.last_seen);
           return (
-            <Link key={m.id} href={`/maquinas/${m.id}`} className="card transition hover:shadow-md">
+            <Link key={m.id} href={`/maquinas/${m.id}`} className="card transition duration-300 hover:-translate-y-0.5 hover:shadow-lift">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-lg font-bold">{m.name}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-[19px] font-semibold tracking-tight">{m.name}</div>
+                  <div className="text-[13px] text-ink-4">
                     {m.code} · {m.model} {m.location && `· ${m.location}`}
                   </div>
                 </div>
-                <Badge className={online ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}>
+                <Badge tone={online ? "green" : "red"} dot>
                   {online ? "Online" : "Sin conexión"}
                 </Badge>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              <div className="mt-5 grid grid-cols-2 gap-4 text-[14px] sm:grid-cols-4">
                 <div>
-                  <div className="text-xs text-slate-500">Motores</div>
-                  <div className="font-semibold">{m.last_seen ? (m.status.motor ? "✅ OK" : "⚠️ Fallo") : "—"}</div>
+                  <div className="text-[12px] text-ink-4">Motores</div>
+                  <div className="flex items-center gap-1.5 font-medium">{m.last_seen ? <><Dot tone={m.status.motor ? "green" : "orange"} />{m.status.motor ? "OK" : "Fallo"}</> : "—"}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500">Nayax</div>
-                  <div className="font-semibold">{m.last_seen ? (m.status.nayax ? "✅ OK" : "⚠️ Fallo") : "—"}</div>
+                  <div className="text-[12px] text-ink-4">Nayax</div>
+                  <div className="flex items-center gap-1.5 font-medium">{m.last_seen ? <><Dot tone={m.status.nayax ? "green" : "orange"} />{m.status.nayax ? "OK" : "Fallo"}</> : "—"}</div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500">Unidades</div>
-                  <div className="font-semibold">
-                    {s?.units ?? 0} {s?.empty ? <span className="text-red-600">· {s.empty} agotados</span> : null}
+                  <div className="text-[12px] text-ink-4">Unidades</div>
+                  <div className="font-medium">
+                    {s?.units ?? 0} {s?.empty ? <span className="text-[#d70015]">· {s.empty} agotados</span> : null}
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-slate-500">Hoy</div>
-                  <div className="font-semibold">{euros(s?.today)}</div>
+                  <div className="text-[12px] text-ink-4">Hoy</div>
+                  <div className="font-medium">{euros(s?.today)}</div>
                 </div>
               </div>
-              <div className="mt-3 text-xs text-slate-500">Última conexión: {fecha(m.last_seen)}</div>
+              <div className="mt-4 text-[12px] text-ink-4">Última conexión: {fecha(m.last_seen)}</div>
             </Link>
           );
         })}
       </div>
 
-      <details className="card mt-6 max-w-2xl">
-        <summary className="cursor-pointer font-semibold">+ Añadir otra máquina</summary>
+      <details className="card mt-8 max-w-2xl">
+        <summary className="cursor-pointer text-[15px] font-medium text-sys-blue">Añadir otra máquina</summary>
         <form action={createMachine} className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label">Nombre</label>
@@ -88,7 +88,7 @@ export default async function MaquinasPage() {
           </div>
           <div>
             <label className="label">Carriles por fila</label>
-            <input name="grid_cols" type="number" min={1} max={10} defaultValue={10} className="input" />
+            <input name="grid_cols" type="number" min={1} max={10} defaultValue={3} className="input" />
           </div>
           <div className="sm:col-span-2">
             <button className="btn-primary">Crear máquina</button>

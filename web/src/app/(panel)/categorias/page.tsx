@@ -37,19 +37,19 @@ export default async function CategoriasPage() {
       <div className="card max-w-3xl">
         <div className="space-y-2">
           {cats.map((c) => (
-            <div key={c.id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2">
+            <div key={c.id} className="flex flex-wrap items-center gap-2 border-b border-hairline/50 pb-3">
               <form action={save} className="flex flex-1 flex-wrap items-center gap-2">
                 <input type="hidden" name="id" value={c.id} />
                 <input name="sort" type="number" defaultValue={c.sort} className="input w-20" title="Orden" />
                 <input name="code" defaultValue={c.code} className="input w-24" placeholder="Código" />
                 <input name="name" defaultValue={c.name} className="input min-w-40 flex-1" />
-                <span className="w-24 text-xs text-slate-500">{c.n} productos</span>
+                <span className="w-24 text-[12px] text-ink-4">{c.n} productos</span>
                 <button className="btn-secondary px-3 py-1.5">Guardar</button>
               </form>
               <form action={remove}>
                 <input type="hidden" name="id" value={c.id} />
                 <ConfirmButton
-                  className="btn-secondary px-3 py-1.5 text-red-600"
+                  className="btn-danger px-3 py-1.5"
                   message={`¿Borrar la categoría "${c.name}"? Sus productos quedarán sin categoría.`}
                 >
                   Borrar
@@ -62,7 +62,7 @@ export default async function CategoriasPage() {
           <input name="sort" type="number" defaultValue={cats.length} className="input w-20" title="Orden" />
           <input name="code" className="input w-24" placeholder="Código" />
           <input name="name" required className="input min-w-40 flex-1" placeholder="Nueva categoría" />
-          <button className="btn-primary">+ Añadir</button>
+          <button className="btn-primary">Añadir</button>
         </form>
       </div>
     </>

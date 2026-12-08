@@ -28,8 +28,8 @@ export default async function MaquinaPage({
         title={m.name}
         subtitle={`Última conexión: ${fecha(m.last_seen)}${m.status.appVersion ? ` · app ${m.status.appVersion}` : ""}`}
         action={
-          <div className="flex gap-2">
-            <Badge className={online ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}>
+          <div className="flex items-center gap-3">
+            <Badge tone={online ? "green" : "red"} dot>
               {online ? "Online" : "Sin conexión"}
             </Badge>
             <Link href={`/stock?m=${m.id}`} className="btn-secondary">
@@ -40,9 +40,9 @@ export default async function MaquinaPage({
       />
       {ok && <Notice tone="ok">Cambios guardados.</Notice>}
 
-      <form action={updateMachine} className="card max-w-3xl space-y-4">
+      <form action={updateMachine} className="card max-w-3xl space-y-5 p-8">
         <input type="hidden" name="id" value={m.id} />
-        <h2 className="font-semibold">Datos de la máquina</h2>
+        <h2 className="text-[17px] font-semibold">Datos de la máquina</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="label">Nombre</label>
@@ -66,7 +66,7 @@ export default async function MaquinaPage({
           </div>
         </div>
 
-        <h2 className="pt-2 font-semibold">Textos de la pantalla</h2>
+        <h2 className="pt-3 text-[17px] font-semibold">Textos de la pantalla</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="label">Mensaje de bienvenida</label>
@@ -92,16 +92,16 @@ export default async function MaquinaPage({
         <button className="btn-primary">Guardar</button>
       </form>
 
-      <div className="card mt-6 max-w-3xl">
-        <h2 className="font-semibold">Conexión de la app de la máquina</h2>
-        <p className="mt-1 text-sm text-slate-600">
+      <div className="card mt-6 max-w-3xl p-8">
+        <h2 className="text-[17px] font-semibold">Conexión de la app de la máquina</h2>
+        <p className="mt-1 text-[14px] text-ink-3">
           La app de la máquina usa esta clave para conectarse a la web. Se pone una sola vez en la app (Administración → Ajustes).
         </p>
-        <div className="mt-3 rounded-xl bg-slate-900 p-3 font-mono text-sm break-all text-emerald-300 select-all">{m.token}</div>
+        <div className="mt-4 select-all break-all rounded-2xl bg-canvas p-4 font-mono text-[13px] text-ink-2">{m.token}</div>
         <form action={regenerateToken} className="mt-3">
           <input type="hidden" name="id" value={m.id} />
           <ConfirmButton
-            className="btn-secondary text-sm"
+            className="btn-secondary"
             message="Si cambias la clave, la máquina dejará de conectarse hasta que pongas la nueva en la app. ¿Seguro?"
           >
             Generar clave nueva
@@ -112,7 +112,7 @@ export default async function MaquinaPage({
       <form action={deleteMachine} className="mt-6">
         <input type="hidden" name="id" value={m.id} />
         <ConfirmButton
-          className="btn-secondary text-red-600"
+          className="btn-danger"
           message={`¿Borrar la máquina "${m.name}" y todos sus carriles? Las ventas se conservan.`}
         >
           Borrar máquina

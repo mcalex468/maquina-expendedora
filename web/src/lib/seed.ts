@@ -69,5 +69,5 @@ export async function seedInitialData(c: PoolClient) {
       }),
     ]
   );
-  await createLanes(c, m.rows[0].id, 5, 10);
+  await createLanes(c, m.rows[0].id, 5, 3);
 }

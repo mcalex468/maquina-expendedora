@@ -4,6 +4,7 @@ import { machines } from "@/lib/data";
 import { euros, fecha, RESULTS } from "@/lib/format";
 import { listOrders, type OrderFilters } from "@/lib/orders";
 import { Badge, Empty, PageHeader, Stat } from "@/components/ui";
+import { Icon } from "@/components/Icon";
 
 const PAGE = 50;
 
@@ -26,12 +27,13 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         subtitle="Cada intento de compra en la máquina. Solo se cobran los marcados como «Cobrada»."
         action={
           <a href={`/api/pedidos/csv?${qs({})}`} className="btn-secondary">
-            ⬇ Exportar a Excel (CSV)
+            <Icon name="download" />
+            Exportar a Excel
           </a>
         }
       />
 
-      <form className="card mb-4 grid gap-3 sm:grid-cols-5">
+      <form className="card mb-6 grid gap-4 sm:grid-cols-5">
         <div>
           <label className="label">Desde</label>
           <input type="date" name="desde" defaultValue={sp.desde} className="input" />
@@ -70,17 +72,17 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         </div>
       </form>
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Ventas cobradas" value={totals.ok} hint={`de ${totals.n} intentos`} />
-        <Stat label="Importe" value={euros(totals.total)} tone="brand" />
-        <Stat label="Beneficio" value={euros(totals.profit)} tone="good" hint="Precio − coste" />
+        <Stat label="Importe" value={euros(totals.total)} />
+        <Stat label="Beneficio" value={euros(totals.profit)} tone="green" hint="Precio − coste" />
         <Stat label="IVA incluido" value={euros(totals.vat)} />
       </div>
 
       {rows.length === 0 ? (
         <Empty>No hay pedidos con estos filtros.</Empty>
       ) : (
-        <div className="card overflow-x-auto p-0">
+        <div className="card overflow-x-auto p-2">
           <table className="table">
             <thead>
               <tr>
@@ -101,7 +103,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
                   <td>{r.machine_name ?? "—"}</td>
                   <td className="text-right font-semibold">{euros(r.price)}</td>
                   <td>
-                    <Badge className={RESULTS[r.result]?.color}>{RESULTS[r.result]?.label ?? r.result}</Badge>
+                    <Badge tone={RESULTS[r.result]?.tone} dot>{RESULTS[r.result]?.label ?? r.result}</Badge>
                   </td>
                 </tr>
               ))}
