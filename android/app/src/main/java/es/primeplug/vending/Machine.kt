@@ -2,7 +2,9 @@ package es.primeplug.vending
 
 import android.app.Application
 import android.content.Context
+import es.primeplug.vending.data.Catalog
 import es.primeplug.vending.data.FileLogger
+import es.primeplug.vending.data.SyncManager
 import es.primeplug.vending.data.Store
 import es.primeplug.vending.hw.DevicePortOpener
 import es.primeplug.vending.hw.MdbLink
@@ -31,6 +33,9 @@ object Machine {
         private set
     lateinit var dataDir: File
         private set
+    lateinit var sync: SyncManager
+        private set
+    const val VERSION = "0.2.0"
     private var initialized = false
 
     @Synchronized
@@ -39,8 +44,10 @@ object Machine {
         dataDir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         log = FileLogger(File(dataDir, "logs"))
         store = Store(dataDir)
+        sync = SyncManager(dataDir, log, { store.config }, VERSION, { motorAlive() to nayaxConnected() })
+        sync.start()
         initialized = true
-        log.log("APP", "Aplicacion iniciada. Datos en ${dataDir.absolutePath}")
+        log.log("APP", "Aplicacion $VERSION iniciada. Datos en ${dataDir.absolutePath}")
     }
 
     /** Abre los puertos. Antes hay que cerrar la app del fabricante (Software Close). */
@@ -66,6 +73,10 @@ object Machine {
         stop()
         start()
     }
+
+    /** Catalogo de la web si la maquina esta conectada; si no, el local (modo sin web). */
+    fun catalog(): Catalog =
+        (if (sync.configured) sync.catalog else null) ?: Catalog.fromLocal(store.products, store.config.title)
 
     fun motorAlive(): Boolean = motor?.alive() == true
     fun nayaxConnected(): Boolean = mdb?.connected == true

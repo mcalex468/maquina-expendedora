@@ -7,7 +7,7 @@ import java.util.concurrent.BlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class SaleResult { OK, DENIED, PAY_TIMEOUT, CANCELLED, DISPENSE_FAILED, UNAVAILABLE }
+enum class SaleResult { OK, DENIED, PAY_TIMEOUT, CANCELLED, DISPENSE_FAILED, UNAVAILABLE, REFUND_PENDING }
 
 enum class SaleStage { WAITING_PAYMENT, DISPENSING }
 

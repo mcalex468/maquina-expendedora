@@ -12,8 +12,8 @@ android {
         minSdk = 24
         // La placa lleva Android 11 (API 30)
         targetSdk = 30
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // Llave de depuración fija: así cada APK nuevo se instala encima del anterior
@@ -50,6 +50,10 @@ android {
 dependencies {
     // Acceso a /dev/ttyS* (motores y Nayax) desde la app
     implementation("com.licheedev:android-serialport:2.1.4")
+    // Codigo QR del enlace de resenas
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json real para los tests (en Android ya viene incluido)
+    testImplementation("org.json:json:20240303")
 }

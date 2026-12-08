@@ -39,6 +39,8 @@
 
 Sacado de la app del fabricante `com.tonglai.lighttest` (V1.0). Esa app habla por un adaptador **USB-TTL** (usb-serial-for-android: CH34x/CP21xx/FTDI/PL2303), a 9600 8N1 por defecto. En otra máquina (vídeo CELLMATE) el mismo controlador iba por TTL directo en `/dev/ttyS3`.
 
+**En nuestra VM-M04 (PRIMEPLUG): `/dev/ttyS0`, 9600 8N1, TTL directo. Probado 08/12/2026: `F0 1E D0 00 CC` las apaga y `D0 FF CC D2` las enciende en rojo.** (ttyS3 no responde; no hay adaptador USB-serie en la placa.)
+
 Comandos (1 byte, el nibble alto es el complemento del bajo):
 
 | Acción | Byte |

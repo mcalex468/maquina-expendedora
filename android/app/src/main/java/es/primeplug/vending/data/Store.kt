@@ -28,7 +28,10 @@ data class Config(
     var title: String = "PRIMEPLUG",
     var motorTimeoutS: Int = 10,
     var requireDrop: Boolean = true,
-    var payTimeoutS: Int = 60
+    var payTimeoutS: Int = 60,
+    /** Web de gestion (panel) y clave de esta maquina (Maquinas -> Conexion de la app). */
+    var serverUrl: String = "https://primeplug-panel.vercel.app",
+    var deviceToken: String = ""
 )
 
 /**
@@ -103,6 +106,8 @@ class Store(private val dir: File) {
             c.motorTimeoutS = o.optInt("timeout_motor", c.motorTimeoutS)
             c.requireDrop = o.optBoolean("exigir_sensor_caida", c.requireDrop)
             c.payTimeoutS = o.optInt("timeout_pago", c.payTimeoutS)
+            c.serverUrl = o.optString("servidor", c.serverUrl)
+            c.deviceToken = o.optString("clave_maquina", c.deviceToken)
         } catch (e: Exception) {
             // fichero roto: valores por defecto
         }
@@ -118,6 +123,7 @@ class Store(private val dir: File) {
             .put("baudios", c.baud).put("pin_admin", c.adminPin).put("titulo", c.title)
             .put("timeout_motor", c.motorTimeoutS).put("exigir_sensor_caida", c.requireDrop)
             .put("timeout_pago", c.payTimeoutS)
+            .put("servidor", c.serverUrl).put("clave_maquina", c.deviceToken)
         atomicWrite(configFile, o.toString(2))
     }
 
@@ -130,6 +136,17 @@ class Store(private val dir: File) {
         if (isNew) sb.append("fecha;codigo;producto;carril;precio;resultado\n")
         sb.append(listOf(date, p.code, p.name.replace(";", ","), p.lane,
             String.format(Locale.ROOT, "%.2f", p.price), result.name).joinToString(";")).append('\n')
+        salesFile.appendText(sb.toString())
+    }
+
+    /** Linea de venta en el CSV local (copia de seguridad; la web es la que cuenta). */
+    @Synchronized
+    fun recordLine(name: String, code: String, lane: Int, price: Double, result: String) {
+        val isNew = !salesFile.exists()
+        val date = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())
+        val sb = StringBuilder()
+        if (isNew) sb.append("fecha;codigo;producto;carril;precio;resultado\n")
+        sb.append(listOf(date, code, name.replace(";", ","), lane, String.format(Locale.ROOT, "%.2f", price), result).joinToString(";")).append('\n')
         salesFile.appendText(sb.toString())
     }
 
