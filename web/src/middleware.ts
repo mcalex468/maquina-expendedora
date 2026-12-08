@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/setup", "/api/device"];
+const PUBLIC = ["/login", "/setup", "/api/device", "/api/salud"];
 
 /** Sin cookie de sesion -> a /login. La comprobacion real (usuario, permisos) se hace en cada pagina. */
 export function middleware(req: NextRequest) {
