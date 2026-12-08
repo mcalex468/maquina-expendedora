@@ -31,7 +31,9 @@ data class Config(
     var payTimeoutS: Int = 60,
     /** Web de gestion (panel) y clave de esta maquina (Maquinas -> Conexion de la app). */
     var serverUrl: String = "https://primeplug-panel.vercel.app",
-    var deviceToken: String = ""
+    var deviceToken: String = "",
+    /** Tira LED (controlador TongLai). Probado: /dev/ttyS0 a 9600. Vacio = no tocar las luces. */
+    var ledPort: String = "/dev/ttyS0"
 )
 
 /**
@@ -108,6 +110,7 @@ class Store(private val dir: File) {
             c.payTimeoutS = o.optInt("timeout_pago", c.payTimeoutS)
             c.serverUrl = o.optString("servidor", c.serverUrl)
             c.deviceToken = o.optString("clave_maquina", c.deviceToken)
+            c.ledPort = o.optString("puerto_luces", c.ledPort)
         } catch (e: Exception) {
             // fichero roto: valores por defecto
         }
@@ -124,6 +127,7 @@ class Store(private val dir: File) {
             .put("timeout_motor", c.motorTimeoutS).put("exigir_sensor_caida", c.requireDrop)
             .put("timeout_pago", c.payTimeoutS)
             .put("servidor", c.serverUrl).put("clave_maquina", c.deviceToken)
+            .put("puerto_luces", c.ledPort)
         atomicWrite(configFile, o.toString(2))
     }
 

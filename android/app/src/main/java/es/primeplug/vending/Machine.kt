@@ -7,6 +7,7 @@ import es.primeplug.vending.data.FileLogger
 import es.primeplug.vending.data.SyncManager
 import es.primeplug.vending.data.Store
 import es.primeplug.vending.hw.DevicePortOpener
+import es.primeplug.vending.hw.LedController
 import es.primeplug.vending.hw.MdbLink
 import es.primeplug.vending.hw.MotorLink
 import java.io.File
@@ -35,6 +36,8 @@ object Machine {
         private set
     lateinit var sync: SyncManager
         private set
+    lateinit var leds: LedController
+        private set
     const val VERSION = "0.2.0"
     private var initialized = false
 
@@ -46,6 +49,10 @@ object Machine {
         store = Store(dataDir)
         sync = SyncManager(dataDir, log, { store.config }, VERSION, { motorAlive() to nayaxConnected() })
         sync.start()
+        // Luces: segun lo que diga la web (si la maquina no esta conectada a la web, no se tocan)
+        leds = LedController({ store.config.ledPort }, { if (sync.configured) sync.catalog?.lights else null }, log)
+        leds.start()
+        sync.addListener { leds.refresh() }
         initialized = true
         log.log("APP", "Aplicacion $VERSION iniciada. Datos en ${dataDir.absolutePath}")
     }

@@ -1,0 +1,231 @@
+package es.primeplug.vending.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+/** Producto tal y como lo envia la web. */
+data class CProduct(
+    val id: Int,
+    val code: String,
+    val name: String,
+    val description: String,
+    val price: Double,
+    val adultOnly: Boolean,
+    val imageUrl: String,
+    val categoryId: Int?,
+    val hiddenDays: List<Int>
+)
+
+data class CLane(val lane: Int, val enabled: Boolean, val capacity: Int, var stock: Int, val product: CProduct)
+data class CCategory(val id: Int, val name: String)
+data class COffer(
+    val id: Int,
+    val name: String,
+    val description: String,
+    val price: Double,
+    val imageUrl: String,
+    val autoApply: Boolean,
+    val items: Map<Int, Int> // productId -> cantidad
+)
+data class CAd(val id: Int, val kind: String, val url: String, val durationS: Int)
+
+data class Palette(
+    val background: Int,
+    val surface: Int,
+    val text: Int,
+    val muted: Int,
+    val accent: Int,
+    val button: Int,
+    val buttonText: Int,
+    val dark: Boolean
+) {
+    companion object {
+        private fun c(hex: String) = (0xFF000000 or hex.removePrefix("#").toLong(16)).toInt()
+        val NOCHE = Palette(c("#14102a"), c("#231c45"), c("#ffffff"), c("#a9a3c7"), c("#b98cff"), c("#7b3fe4"), c("#ffffff"), true)
+        val GRAFITO = Palette(c("#0b0b0f"), c("#1c1c22"), c("#f5f5f7"), c("#8e8e93"), c("#0a84ff"), c("#0a84ff"), c("#ffffff"), true)
+
+        fun parse(o: JSONObject?, fallback: Palette): Palette {
+            val col = o?.optJSONObject("colors") ?: return fallback
+            return try {
+                Palette(
+                    c(col.getString("background")), c(col.getString("surface")), c(col.getString("text")),
+                    c(col.getString("muted")), c(col.getString("accent")), c(col.getString("button")),
+                    c(col.getString("buttonText")), o.optBoolean("dark", true)
+                )
+            } catch (e: Exception) {
+                fallback
+            }
+        }
+    }
+}
+
+data class Visual(
+    val theme: String = "noche",
+    val allowNightToggle: Boolean = true,
+    val layout: String = "carrusel", // carrusel | cuadricula | escaparate | filas
+    val autoMove: Boolean = true,
+    val moveSpeed: String = "normal", // lento | normal | rapido
+    val allowCart: Boolean = true,
+    val maxCartItems: Int = 5,
+    val showCategories: Boolean = true,
+    val logoUrl: String = "",
+    val footerImageUrl: String = "",
+    val welcome: String = "PRIMEPLUG",
+    val footer: String = "",
+    val instagram: String = "",
+    val website: String = "",
+    val reviews: String = "",
+    val idleSeconds: Int = 45
+) {
+    /** Multiplicador de la duracion de las animaciones. */
+    val speedFactor: Float get() = when (moveSpeed) { "lento" -> 1.6f; "rapido" -> 0.6f; else -> 1f }
+}
+
+/** Luces tal y como las guarda la web (Maquinas -> Luces). */
+data class LightsConfig(
+    val on: Boolean = true,
+    val mode: String = "arcoiris",
+    val brightness: Int = 100, // 0-100
+    val schedule: Boolean = false,
+    val offFrom: String = "02:00",
+    val offTo: String = "08:00"
+) {
+    companion object {
+        fun parse(o: JSONObject?): LightsConfig? {
+            if (o == null) return null
+            val d = LightsConfig()
+            return LightsConfig(
+                on = o.optBoolean("on", d.on),
+                mode = o.optString("mode", d.mode),
+                brightness = o.optInt("brightness", d.brightness).coerceIn(0, 100),
+                schedule = o.optBoolean("schedule", d.schedule),
+                offFrom = o.optString("offFrom", d.offFrom),
+                offTo = o.optString("offTo", d.offTo)
+            )
+        }
+    }
+}
+
+/** Todo lo que la maquina necesita para vender, recibido de la web (o creado en local). */
+data class Catalog(
+    val lanes: List<CLane>,
+    val categories: List<CCategory>,
+    val offers: List<COffer>,
+    val ads: List<CAd>,
+    val visual: Visual,
+    val day: Palette,
+    val night: Palette,
+    val fromServer: Boolean,
+    /** null = la web no dice nada de las luces (no se tocan). */
+    val lights: LightsConfig? = null
+) {
+    /** Productos que se ven hoy (con stock sumado de todos sus carriles). */
+    fun visibleProducts(today: Int = todayIndex()): List<Pair<CProduct, Int>> =
+        lanes.filter { it.enabled && today !in it.product.hiddenDays }
+            .groupBy { it.product.id }
+            .map { (_, ls) -> ls.first().product to ls.sumOf { it.stock } }
+            .sortedBy { (p, _) -> lanes.first { it.product.id == p.id }.lane }
+
+    fun stockOf(productId: Int, today: Int = todayIndex()): Int =
+        lanes.filter { it.enabled && it.product.id == productId && today !in it.product.hiddenDays }.sumOf { it.stock }
+
+    fun product(id: Int): CProduct? = lanes.firstOrNull { it.product.id == id }?.product
+
+    /** Ofertas que se pueden vender ahora (todos sus productos visibles y con stock). */
+    fun availableOffers(today: Int = todayIndex()): List<COffer> =
+        offers.filter { o -> o.items.isNotEmpty() && o.items.all { (pid, q) -> stockOf(pid, today) >= q } }
+
+    companion object {
+        /** 0 = domingo ... 6 = sabado (igual que en la web). */
+        fun todayIndex(): Int = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1
+
+        fun parse(json: String): Catalog {
+            val o = JSONObject(json)
+            val lanes = mutableListOf<CLane>()
+            val la = o.optJSONArray("lanes") ?: JSONArray()
+            for (i in 0 until la.length()) {
+                val l = la.getJSONObject(i)
+                val p = l.getJSONObject("product")
+                val hd = p.optJSONArray("hiddenDays") ?: JSONArray()
+                lanes.add(
+                    CLane(
+                        lane = l.getInt("lane"),
+                        enabled = l.optBoolean("enabled", true),
+                        capacity = l.optInt("capacity", 9),
+                        stock = l.optInt("stock", 0),
+                        product = CProduct(
+                            id = p.getInt("id"),
+                            code = p.optString("code"),
+                            name = p.optString("name"),
+                            description = p.optString("description"),
+                            price = p.optDouble("price", 0.0),
+                            adultOnly = p.optBoolean("adultOnly"),
+                            imageUrl = p.optString("imageUrl"),
+                            categoryId = if (p.isNull("categoryId")) null else p.optInt("categoryId"),
+                            hiddenDays = List(hd.length()) { hd.getInt(it) }
+                        )
+                    )
+                )
+            }
+            val cats = o.optJSONArray("categories") ?: JSONArray()
+            val categories = List(cats.length()) { cats.getJSONObject(it).let { c -> CCategory(c.getInt("id"), c.optString("name")) } }
+            val ofs = o.optJSONArray("offers") ?: JSONArray()
+            val offers = List(ofs.length()) { i ->
+                val f = ofs.getJSONObject(i)
+                val its = f.optJSONArray("items") ?: JSONArray()
+                COffer(
+                    f.getInt("id"), f.optString("name"), f.optString("description"), f.optDouble("price", 0.0),
+                    f.optString("imageUrl"), f.optBoolean("autoApply"),
+                    (0 until its.length()).associate { j -> its.getJSONObject(j).let { it.getInt("productId") to it.optInt("qty", 1) } }
+                )
+            }
+            val ad = o.optJSONArray("ads") ?: JSONArray()
+            val ads = List(ad.length()) { i ->
+                ad.getJSONObject(i).let { CAd(it.getInt("id"), it.optString("kind"), it.optString("url"), it.optInt("durationS", 8)) }
+            }
+            val v = o.optJSONObject("visual") ?: JSONObject()
+            val visual = Visual(
+                theme = v.optString("theme", "noche"),
+                allowNightToggle = v.optBoolean("allowNightToggle", true),
+                layout = v.optString("layout", "carrusel"),
+                autoMove = v.optBoolean("autoMove", true),
+                moveSpeed = v.optString("moveSpeed", "normal"),
+                allowCart = v.optBoolean("allowCart", true),
+                maxCartItems = v.optInt("maxCartItems", 5).coerceIn(1, 10),
+                showCategories = v.optBoolean("showCategories", true),
+                logoUrl = v.optString("logoUrl"),
+                footerImageUrl = v.optString("footerImageUrl"),
+                welcome = v.optString("welcome", "PRIMEPLUG"),
+                footer = v.optString("footer"),
+                instagram = v.optString("instagram"),
+                website = v.optString("website"),
+                reviews = v.optString("reviews"),
+                idleSeconds = v.optInt("idleSeconds", 45).coerceIn(10, 600)
+            )
+            val th = o.optJSONObject("themes")
+            return Catalog(
+                lanes, categories, offers, ads, visual,
+                Palette.parse(th?.optJSONObject("day"), Palette.NOCHE),
+                Palette.parse(th?.optJSONObject("night"), Palette.GRAFITO),
+                fromServer = true,
+                lights = LightsConfig.parse(o.optJSONObject("lights"))
+            )
+        }
+
+        /** Modo sin web: los productos del panel de administracion local (como la version anterior). */
+        fun fromLocal(products: List<Product>, title: String): Catalog {
+            val lanes = products.filter { it.enabled }.mapIndexed { i, p ->
+                CLane(
+                    p.lane, true, p.capacity, p.stock,
+                    CProduct(-(i + 1), p.code, p.name, "", p.price, p.adultOnly, "", null, emptyList())
+                )
+            }
+            return Catalog(
+                lanes, emptyList(), emptyList(), emptyList(),
+                Visual(welcome = title, showCategories = false, allowCart = false),
+                Palette.NOCHE, Palette.GRAFITO, fromServer = false
+            )
+        }
+    }
+}
