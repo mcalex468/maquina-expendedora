@@ -34,3 +34,29 @@
 - Por WiFi (Wireless debugging, emparejado con el portátil). El OTG por cable no sirve porque está en modo host.
 - La app del fabricante desactiva las opciones de desarrollador al arrancar: hay que volver a activarlas
   (7 toques en "Build number") y reactivar Wireless debugging. El puerto cambia cada vez.
+
+## Tira LED (controlador TongLai "JJLED Strip Controller")
+
+Sacado de la app del fabricante `com.tonglai.lighttest` (V1.0). Esa app habla por un adaptador **USB-TTL** (usb-serial-for-android: CH34x/CP21xx/FTDI/PL2303), a 9600 8N1 por defecto. En otra máquina (vídeo CELLMATE) el mismo controlador iba por TTL directo en `/dev/ttyS3`.
+
+Comandos (1 byte, el nibble alto es el complemento del bajo):
+
+| Acción | Byte |
+|---|---|
+| Rojo | D2 |
+| Blanco | E1 |
+| Verde | C3 |
+| Azul | B4 |
+| Rosa claro | A5 |
+| Azul hielo | 96 |
+| Amarillo | 87 |
+| Flujo 1 | 78 |
+| Flujo 2 | 69 |
+| Parar flujo | F0 |
+| Respiración ON | 0F |
+| Respiración OFF | 1E |
+| Respiración arcoíris | 4B |
+| Respiración multicolor | 3C |
+
+Marquesina (2 bytes): 1A `78 0F`, 1B `0F 78`, 2A `69 0F`, 2B `0F 69`, parar `F0 1E`.
+Brillo (3 bytes): `D0 xx CC`, xx = 00 (mínimo) … FF (máximo). **Apagar = `F0 1E` + `D0 00 CC`**; encender = `D0 FF CC` + color.
