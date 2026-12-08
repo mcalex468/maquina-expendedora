@@ -23,6 +23,8 @@ class VendingApp : Application() {
 object Machine {
     /** App del fabricante, para volver a ella desde la pantalla de admin. */
     const val MANUFACTURER_PACKAGE = "com.csm.vending"
+    /** El usuario eligio volver a la app del fabricante: no ponerse delante hasta el proximo encendido. */
+    @Volatile var manufacturerRequested = false
 
     lateinit var log: FileLogger
         private set
@@ -38,7 +40,7 @@ object Machine {
         private set
     lateinit var leds: LedController
         private set
-    const val VERSION = "0.2.0"
+    const val VERSION = "0.2.1"
     private var initialized = false
 
     @Synchronized

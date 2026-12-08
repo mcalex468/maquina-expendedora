@@ -341,6 +341,11 @@ class AdminActivity : Activity() {
         val fPay = field(form, "Segundos para pagar", c.payTimeoutS.toString(), num)
         val fPin = field(form, "PIN de administración", c.adminPin, num)
         val fLed = field(form, "Puerto luces (vacío = no tocarlas)", c.ledPort, txt)
+        val cAuto = CheckBox(this).apply {
+            text = "Abrir esta app al encender la máquina"
+            isChecked = c.autoStart
+        }
+        form.addView(cAuto)
         val cDrop = CheckBox(this).apply {
             text = "Cobrar solo si el sensor confirma la caída (recomendado)"
             isChecked = c.requireDrop
@@ -360,6 +365,7 @@ class AdminActivity : Activity() {
                 if (pin.length >= 4) c.adminPin = pin else toast("El PIN debe tener 4 cifras o más; no se ha cambiado")
                 c.requireDrop = cDrop.isChecked
                 c.ledPort = fLed.text.toString().trim()
+                c.autoStart = cAuto.isChecked
                 Machine.store.saveConfig()
                 Machine.log.log("ADMIN", "Ajustes guardados")
                 Machine.restart()
@@ -389,8 +395,9 @@ class AdminActivity : Activity() {
     private fun exitToManufacturer() {
         AlertDialog.Builder(this)
             .setTitle("Volver a la app del fabricante")
-            .setMessage("Se cerrará esta app y se abrirá la del fabricante.")
+            .setMessage("Se cerrará esta app y se abrirá la del fabricante. La próxima vez que se encienda la máquina volverá a abrirse esta.")
             .setPositiveButton("Sí") { _, _ ->
+                Machine.manufacturerRequested = true
                 Machine.stop()
                 val intent = packageManager.getLaunchIntentForPackage(Machine.MANUFACTURER_PACKAGE)
                 if (intent != null) startActivity(intent) else toast("No encuentro la app del fabricante")

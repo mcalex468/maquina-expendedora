@@ -3,6 +3,10 @@
 
     <!-- Para sincronizar con el panel web (siguiente fase) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Abrirse sola al encender la maquina -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Android 10+ solo deja abrir pantallas desde segundo plano con este permiso (se da por ADB: appops) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:name=".VendingApp"
@@ -19,7 +23,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Puede ser la pantalla de inicio de la maquina (se elige por ADB: cmd package set-home-activity) -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".ui.AdminActivity"

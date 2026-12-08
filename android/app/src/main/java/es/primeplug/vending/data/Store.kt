@@ -33,7 +33,9 @@ data class Config(
     var serverUrl: String = "https://primeplug-panel.vercel.app",
     var deviceToken: String = "",
     /** Tira LED (controlador TongLai). Probado: /dev/ttyS0 a 9600. Vacio = no tocar las luces. */
-    var ledPort: String = "/dev/ttyS0"
+    var ledPort: String = "/dev/ttyS0",
+    /** Abrir esta app al encender la maquina. */
+    var autoStart: Boolean = true
 )
 
 /**
@@ -111,6 +113,7 @@ class Store(private val dir: File) {
             c.serverUrl = o.optString("servidor", c.serverUrl)
             c.deviceToken = o.optString("clave_maquina", c.deviceToken)
             c.ledPort = o.optString("puerto_luces", c.ledPort)
+            c.autoStart = o.optBoolean("arranque_automatico", c.autoStart)
         } catch (e: Exception) {
             // fichero roto: valores por defecto
         }
@@ -128,6 +131,7 @@ class Store(private val dir: File) {
             .put("timeout_pago", c.payTimeoutS)
             .put("servidor", c.serverUrl).put("clave_maquina", c.deviceToken)
             .put("puerto_luces", c.ledPort)
+            .put("arranque_automatico", c.autoStart)
         atomicWrite(configFile, o.toString(2))
     }
 
