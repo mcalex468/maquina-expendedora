@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Moon, Sun, AtSign, Globe, Star } from "lucide-react";
-import { THEMES, themeByKey, type AppVisual } from "@/lib/themes";
+import { LAYOUTS, THEMES, themeByKey, type AppVisual } from "@/lib/themes";
 import { euros } from "@/lib/format";
 import { Uploader } from "@/components/Uploader";
 import { saveVisual } from "./actions";
@@ -86,21 +86,6 @@ export function VisualEditor({
                 ))}
               </select>
             </div>
-            <div>
-              <label className="label">Cómo se muestran los productos</label>
-              <div className="grid grid-cols-2 gap-1 rounded-full bg-canvas p-1">
-                {(["carrusel", "cuadricula"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => set("layout", k)}
-                    className={`rounded-full py-2 text-[13px] font-medium transition ${v.layout === k ? "bg-white shadow-soft" : "text-ink-3"}`}
-                  >
-                    {k === "carrusel" ? "Carrusel (se desliza)" : "Cuadrícula"}
-                  </button>
-                ))}
-              </div>
-            </div>
             <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
               <span>
                 Pestañas de categorías
@@ -116,9 +101,86 @@ export function VisualEditor({
           </div>
         </section>
 
+        <section className="card">
+          <h2 className="text-[17px] font-semibold">Presentación de los productos</h2>
+          <p className="mb-4 text-[13px] text-ink-3">Cómo se colocan los productos en la pantalla.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {LAYOUTS.map((l) => (
+              <button
+                key={l.key}
+                type="button"
+                onClick={() => set("layout", l.key)}
+                className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
+                  v.layout === l.key ? "border-sys-blue" : "border-transparent bg-canvas hover:border-hairline"
+                }`}
+              >
+                <LayoutIcon kind={l.key} />
+                <span>
+                  <span className="block text-[14px] font-semibold">{l.name}</span>
+                  <span className="block text-[12px] leading-snug text-ink-3">{l.description}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
+              <span>
+                Movimiento automático
+                <span className="block text-[12px] text-ink-4">Los productos se mueven solos mientras nadie toca</span>
+              </span>
+              <input type="checkbox" checked={v.autoMove} onChange={(e) => set("autoMove", e.target.checked)} className="h-5 w-5 accent-sys-green" />
+            </label>
+            <div>
+              <label className="label">Velocidad</label>
+              <div className="grid grid-cols-3 gap-1 rounded-full bg-canvas p-1">
+                {(["lento", "normal", "rapido"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    disabled={!v.autoMove}
+                    onClick={() => set("moveSpeed", k)}
+                    className={`rounded-full py-2 text-[13px] font-medium transition disabled:opacity-40 ${
+                      v.moveSpeed === k ? "bg-white shadow-soft" : "text-ink-3"
+                    }`}
+                  >
+                    {k === "lento" ? "Lento" : k === "normal" ? "Normal" : "Rápido"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <h2 className="text-[17px] font-semibold">Cesta</h2>
+          <p className="mb-4 text-[13px] text-ink-3">El cliente puede elegir varios productos y pagarlos de una vez.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
+              <span>
+                Permitir varios productos
+                <span className="block text-[12px] text-ink-4">Si no, cada compra es de un producto</span>
+              </span>
+              <input type="checkbox" checked={v.allowCart} onChange={(e) => set("allowCart", e.target.checked)} className="h-5 w-5 accent-sys-green" />
+            </label>
+            <div>
+              <label className="label">Máximo de productos por compra</label>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                disabled={!v.allowCart}
+                className="input"
+                value={v.maxCartItems}
+                onChange={(e) => set("maxCartItems", Number(e.target.value))}
+              />
+            </div>
+          </div>
+        </section>
+
         <section className="card space-y-5">
           <div>
             <h2 className="text-[17px] font-semibold">Logo e imágenes</h2>
+
             <p className="text-[13px] text-ink-3">El logo sale arriba centrado; la imagen del pie, abajo a la izquierda.</p>
           </div>
           <ImageField
@@ -356,38 +418,7 @@ function Preview({
             )}
 
             {/* productos */}
-            <div
-              className={`flex-1 px-4 py-2 ${v.layout === "carrusel" ? "flex gap-2 overflow-hidden" : "grid grid-cols-2 content-start gap-2 overflow-hidden"}`}
-            >
-              {list.slice(0, v.layout === "carrusel" ? 3 : 6).map((p, i) => (
-                <div
-                  key={i}
-                  className={`flex flex-col rounded-2xl p-2 ${v.layout === "carrusel" ? "w-[150px] shrink-0" : ""} ${p.soldOut ? "opacity-40" : ""}`}
-                  style={{ background: t.surface }}
-                >
-                  <div
-                    className={`mb-1.5 overflow-hidden rounded-xl ${v.layout === "carrusel" ? "aspect-square" : "aspect-[4/3]"}`}
-                    style={{ background: t.background }}
-                  >
-                    {p.image && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.image} alt="" className="h-full w-full object-cover" />
-                    )}
-                  </div>
-                  <div className="line-clamp-2 text-[9px] font-semibold leading-tight">{p.name}</div>
-                  <div className="mt-auto pt-1 text-[12px] font-bold" style={{ color: t.accent }}>
-                    {p.soldOut ? "Agotado" : euros(p.price)}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {v.layout === "carrusel" && (
-              <div className="flex justify-center gap-1 pb-2">
-                <span className="h-1 w-4 rounded-full" style={{ background: t.accent }} />
-                <span className="h-1 w-1 rounded-full" style={{ background: t.muted }} />
-                <span className="h-1 w-1 rounded-full" style={{ background: t.muted }} />
-              </div>
-            )}
+            <Products v={v} t={t} list={list} categories={categories} />
 
             {/* pie */}
             <div className="flex items-end justify-between gap-2 px-4 pb-4 pt-2">
@@ -424,5 +455,163 @@ function Preview({
         )}
       </div>
     </div>
+  );
+}
+
+const SPEED = { lento: 1.6, normal: 1, rapido: 0.6 } as const;
+type Colors = ReturnType<typeof themeByKey>["colors"];
+
+function Card({ p, t, wide }: { p: PP; t: Colors; wide?: boolean }) {
+  return (
+    <div className={`flex shrink-0 flex-col rounded-2xl p-2 ${wide ? "w-[150px]" : ""} ${p.soldOut ? "opacity-40" : ""}`} style={{ background: t.surface }}>
+      <div className="mb-1.5 aspect-square overflow-hidden rounded-xl" style={{ background: t.background }}>
+        {p.image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={p.image} alt="" className="h-full w-full object-cover" />
+        )}
+      </div>
+      <div className="line-clamp-2 text-[9px] font-semibold leading-tight">{p.name}</div>
+      <div className="mt-auto pt-1 text-[12px] font-bold" style={{ color: t.accent }}>
+        {p.soldOut ? "Agotado" : euros(p.price)}
+      </div>
+    </div>
+  );
+}
+
+function Products({ v, t, list, categories }: { v: AppVisual; t: Colors; list: PP[]; categories: string[] }) {
+  const [idx, setIdx] = useState(0);
+  const k = SPEED[v.moveSpeed];
+  useEffect(() => {
+    if (v.layout !== "escaparate" || !v.autoMove) return;
+    const id = setInterval(() => setIdx((i) => (i + 1) % list.length), 2800 * k);
+    return () => clearInterval(id);
+  }, [v.layout, v.autoMove, k, list.length]);
+
+  // lista repetida para que el desplazamiento continuo no se corte
+  const repeat = (l: PP[]) => {
+    const half = Array.from({ length: Math.max(1, Math.ceil(4 / l.length)) }, () => l).flat();
+    return [...half, ...half];
+  };
+  const anim = (dur: number, rev = false) =>
+    v.autoMove
+      ? { className: rev ? "pp-marquee-rev" : "pp-marquee", style: { ["--pp-speed" as string]: `${dur * k}s` } as React.CSSProperties }
+      : { className: "", style: {} as React.CSSProperties };
+
+  if (v.layout === "escaparate") {
+    const i = idx % list.length;
+    const p = list[i];
+    return (
+      <div className="flex flex-1 flex-col px-4 py-2">
+        <div key={i} className="pp-show flex flex-1 flex-col rounded-3xl p-3" style={{ background: t.surface }}>
+          <div className="flex-1 overflow-hidden rounded-2xl" style={{ background: t.background }}>
+            {p.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.image} alt="" className="h-full w-full object-cover" />
+            )}
+          </div>
+          <div className="mt-2 text-[13px] font-semibold">{p.name}</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[18px] font-bold" style={{ color: t.accent }}>
+              {euros(p.price)}
+            </span>
+            <span className="rounded-full px-3 py-1 text-[9px] font-semibold" style={{ background: t.button, color: t.buttonText }}>
+              Comprar
+            </span>
+          </div>
+        </div>
+        <div className="mt-2 flex justify-center gap-1">
+          {list.map((_, j) => (
+            <span
+              key={j}
+              className="h-1 rounded-full transition-all"
+              style={{ width: j === i ? 14 : 4, background: j === i ? t.accent : t.muted }}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (v.layout === "filas") {
+    const names = categories.length ? categories.slice(0, 3) : ["Packs", "Vapes", "Fiesta"];
+    return (
+      <div className="flex-1 space-y-2 overflow-hidden py-2">
+        {names.map((c, r) => {
+          const shifted = list.slice(r % list.length).concat(list.slice(0, r % list.length));
+          const a = anim(16 + r * 5, r % 2 === 1);
+          return (
+            <div key={c}>
+              <div className="px-4 pb-1 text-[10px] font-semibold">{c}</div>
+              <div className="overflow-hidden pl-4">
+                <div className={`flex w-max gap-2 ${a.className}`} style={a.style}>
+                  {(v.autoMove ? repeat(shifted) : shifted).map((p, j) => (
+                    <div key={j} className="w-[78px]">
+                      <Card p={p} t={t} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (v.layout === "cuadricula") {
+    return (
+      <div className="flex-1 overflow-hidden px-4 py-2">
+        <div className="grid grid-cols-2 content-start gap-2">
+          {list.slice(0, 6).map((p, i) => (
+            <div key={`${i}-${v.autoMove}`} className={v.autoMove ? "pp-show" : ""} style={v.autoMove ? { animationDelay: `${i * 0.12}s` } : undefined}>
+              <Card p={p} t={t} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // carrusel
+  const a = anim(18);
+  return (
+    <div className="flex flex-1 flex-col justify-center overflow-hidden py-2 pl-4">
+      <div className={`flex w-max gap-2 ${a.className}`} style={a.style}>
+        {(v.autoMove ? repeat(list) : list).map((p, i) => (
+          <Card key={i} p={p} t={t} wide />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LayoutIcon({ kind }: { kind: string }) {
+  const box = "rounded-[3px] bg-ink-4/60";
+  return (
+    <span className="flex h-12 w-10 shrink-0 flex-col justify-center gap-0.5 rounded-lg bg-white p-1 shadow-soft">
+      {kind === "carrusel" && (
+        <span className="flex gap-0.5">
+          <span className={`h-5 w-3 ${box}`} />
+          <span className={`h-5 w-3 ${box}`} />
+          <span className={`h-5 w-1.5 ${box}`} />
+        </span>
+      )}
+      {kind === "cuadricula" && (
+        <span className="grid grid-cols-2 gap-0.5">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`h-2.5 ${box}`} />
+          ))}
+        </span>
+      )}
+      {kind === "escaparate" && <span className={`h-8 w-full ${box}`} />}
+      {kind === "filas" &&
+        [0, 1, 2].map((i) => (
+          <span key={i} className="flex gap-0.5">
+            <span className={`h-2.5 w-2.5 ${box}`} />
+            <span className={`h-2.5 w-2.5 ${box}`} />
+            <span className={`h-2.5 w-2 ${box}`} />
+          </span>
+        ))}
+    </span>
   );
 }

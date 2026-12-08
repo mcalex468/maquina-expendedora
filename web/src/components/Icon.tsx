@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   Check,
   ChevronLeft,
   Download,
@@ -37,6 +38,7 @@ const ICONS = {
   search: Search,
   back: ChevronLeft,
   image: ImageIcon,
+  offer: BadgePercent,
 } as const;
 
 export type IconName = keyof typeof ICONS;

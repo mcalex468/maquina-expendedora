@@ -55,12 +55,25 @@ export const THEMES: Theme[] = [
 
 export const themeByKey = (k?: string) => THEMES.find((t) => t.key === k) ?? THEMES[0];
 
+export type Layout = "carrusel" | "cuadricula" | "escaparate" | "filas";
+
+export const LAYOUTS: { key: Layout; name: string; description: string }[] = [
+  { key: "carrusel", name: "Carrusel", description: "Una fila de productos que se desliza." },
+  { key: "cuadricula", name: "Cuadrícula", description: "Todos los productos a la vista." },
+  { key: "escaparate", name: "Escaparate", description: "Un producto grande que va cambiando." },
+  { key: "filas", name: "Filas por categoría", description: "Una fila por categoría, como en las plataformas de vídeo." },
+];
+
 /** Ajustes visuales de una maquina (se guardan en machines.ui). */
 export type AppVisual = {
   theme: string;
   nightTheme: string;
   allowNightToggle: boolean;
-  layout: "carrusel" | "cuadricula";
+  layout: Layout;
+  autoMove: boolean;
+  moveSpeed: "lento" | "normal" | "rapido";
+  allowCart: boolean;
+  maxCartItems: number;
   showCategories: boolean;
   logoUrl: string;
   footerImageUrl: string;
@@ -79,7 +92,11 @@ export function readVisual(ui: Record<string, unknown> | null | undefined): AppV
     theme: s("theme", "noche"),
     nightTheme: s("nightTheme", "grafito"),
     allowNightToggle: u.allowNightToggle !== false,
-    layout: u.layout === "cuadricula" ? "cuadricula" : "carrusel",
+    layout: LAYOUTS.some((l) => l.key === u.layout) ? (u.layout as Layout) : "carrusel",
+    autoMove: u.autoMove !== false,
+    moveSpeed: u.moveSpeed === "lento" || u.moveSpeed === "rapido" ? u.moveSpeed : "normal",
+    allowCart: u.allowCart !== false,
+    maxCartItems: Math.min(10, Math.max(1, Number(u.maxCartItems) || 5)),
     showCategories: u.showCategories !== false,
     logoUrl: s("logoUrl"),
     footerImageUrl: s("footerImageUrl"),

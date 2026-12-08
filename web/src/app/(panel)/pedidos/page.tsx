@@ -5,6 +5,16 @@ import { euros, fecha, RESULTS } from "@/lib/format";
 import { listOrders, type OrderFilters } from "@/lib/orders";
 import { Badge, Empty, PageHeader, Stat } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { revalidatePath } from "next/cache";
+import { query } from "@/lib/db";
+
+async function markRefunded(form: FormData) {
+  "use server";
+  await requireSection("pedidos");
+  await query("UPDATE sales SET result = 'REFUNDED' WHERE id = $1 AND result = 'REFUND_PENDING'", [Number(form.get("id"))]);
+  revalidatePath("/pedidos");
+  revalidatePath("/");
+}
 
 const PAGE = 50;
 
@@ -98,12 +108,22 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="whitespace-nowrap">{fecha(r.created_at)}</td>
-                  <td className="font-medium">{r.product_name || "—"}</td>
+                  <td>
+                    <div className="font-medium">{r.product_name || "—"}</div>
+                    {r.offer_name && <div className="text-[12px] text-brand-600">{`Oferta: ${r.offer_name}`}</div>}
+                    {!r.offer_name && r.order_ref && <div className="text-[12px] text-ink-4">Cesta de varios productos</div>}
+                  </td>
                   <td>{r.lane ?? "—"}</td>
                   <td>{r.machine_name ?? "—"}</td>
                   <td className="text-right font-semibold">{euros(r.price)}</td>
                   <td>
                     <Badge tone={RESULTS[r.result]?.tone} dot>{RESULTS[r.result]?.label ?? r.result}</Badge>
+                    {r.result === "REFUND_PENDING" && (
+                      <form action={markRefunded} className="mt-1">
+                        <input type="hidden" name="id" value={r.id} />
+                        <button className="text-[12px] text-sys-blue hover:underline">Ya lo he devuelto en Nayax</button>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))}

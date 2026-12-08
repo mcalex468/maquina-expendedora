@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       request: req,
       onBeforeGenerateToken: async (pathname) => {
         const user = await getSession();
-        if (!user || !(can(user, "anuncios") || can(user, "appvisual") || can(user, "productos"))) {
+        if (!user || !(can(user, "anuncios") || can(user, "appvisual") || can(user, "productos") || can(user, "ofertas"))) {
           throw new Error("No autorizado");
         }
         if (!/^(anuncios|visual|productos)\//.test(pathname)) throw new Error("Carpeta no permitida");

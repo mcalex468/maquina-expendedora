@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth";
 import { query } from "@/lib/db";
-import { THEMES, type AppVisual } from "@/lib/themes";
+import { LAYOUTS, THEMES, type AppVisual } from "@/lib/themes";
 
 const url = (v: string) => (/^https:\/\//.test(v.trim()) ? v.trim().slice(0, 500) : "");
 const text = (v: string, n = 120) => String(v ?? "").trim().slice(0, n);
@@ -15,7 +15,11 @@ export async function saveVisual(machineId: number, v: AppVisual) {
     theme: keys.includes(v.theme) ? v.theme : "noche",
     nightTheme: keys.includes(v.nightTheme) ? v.nightTheme : "grafito",
     allowNightToggle: !!v.allowNightToggle,
-    layout: v.layout === "cuadricula" ? "cuadricula" : "carrusel",
+    layout: LAYOUTS.some((l) => l.key === v.layout) ? v.layout : "carrusel",
+    autoMove: !!v.autoMove,
+    moveSpeed: v.moveSpeed === "lento" || v.moveSpeed === "rapido" ? v.moveSpeed : "normal",
+    allowCart: !!v.allowCart,
+    maxCartItems: Math.min(10, Math.max(1, Math.round(Number(v.maxCartItems) || 5))),
     showCategories: !!v.showCategories,
     logoUrl: url(v.logoUrl),
     footerImageUrl: url(v.footerImageUrl),

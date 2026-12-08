@@ -21,6 +21,8 @@ export const RESULTS: Record<string, { label: string; tone: "green" | "orange" |
   CANCELLED: { label: "Cancelada", tone: "neutral" },
   DISPENSE_FAILED: { label: "No cayó · anulada", tone: "red" },
   UNAVAILABLE: { label: "No disponible", tone: "neutral" },
+  REFUND_PENDING: { label: "Cobrado sin entregar · devolver", tone: "orange" },
+  REFUNDED: { label: "Devuelto", tone: "neutral" },
 };
 
 /** Una maquina esta online si ha sincronizado en los ultimos 3 minutos. */

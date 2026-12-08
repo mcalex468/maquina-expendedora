@@ -13,6 +13,8 @@ export type OrderRow = {
   cost: string;
   vat: string;
   result: string;
+  order_ref: string | null;
+  offer_name: string;
 };
 
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -44,7 +46,7 @@ export async function listOrders(f: OrderFilters, limit = 100, offset = 0) {
   const w = where(f);
   const rows = await query<OrderRow>(
     `SELECT s.id, s.created_at, m.name AS machine_name, s.lane, s.product_name,
-            s.price::text, s.cost::text, s.vat::text, s.result
+            s.price::text, s.cost::text, s.vat::text, s.result, s.order_ref, s.offer_name
        FROM sales s LEFT JOIN machines m ON m.id = s.machine_id
        ${w.sql}
       ORDER BY s.created_at DESC

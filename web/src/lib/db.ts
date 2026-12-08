@@ -179,4 +179,29 @@ CREATE TABLE IF NOT EXISTS restocks (
   after int NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Ofertas / packs: un precio para varios productos que la maquina suelta de sus carriles
+CREATE TABLE IF NOT EXISTS offers (
+  id serial PRIMARY KEY,
+  name text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  price numeric(10,2) NOT NULL,
+  image_url text NOT NULL DEFAULT '',
+  active boolean NOT NULL DEFAULT true,
+  auto_apply boolean NOT NULL DEFAULT false,
+  sort int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS offer_items (
+  offer_id int NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+  product_id int NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  qty int NOT NULL DEFAULT 1,
+  PRIMARY KEY (offer_id, product_id)
+);
+
+-- Ventas de varios productos en un solo pago (cesta u oferta)
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS order_ref text;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS offer_id int REFERENCES offers(id) ON DELETE SET NULL;
+ALTER TABLE sales ADD COLUMN IF NOT EXISTS offer_name text NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS sales_order_idx ON sales (order_ref);
 `;

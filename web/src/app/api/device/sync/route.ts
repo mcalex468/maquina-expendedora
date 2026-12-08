@@ -8,16 +8,27 @@ export const dynamic = "force-dynamic";
  * Sincronizacion de la app de la maquina (cada ~30 s y tras cada venta).
  *
  * POST /api/device/sync   Authorization: Bearer <clave de la maquina>
- * Envia:  { appVersion, status: { motor, nayax }, sales: [{ id, lane, price, result, laneEmpty, createdAt }] }
- * Recibe: { machine, visual, themes: { day, night }, ads, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
+ * Envia:  { appVersion, status: { motor, nayax }, sales: [{ id, lane, price, result, laneEmpty, createdAt, orderRef?, offerId? }] }
+ *         Un pago con varios productos (cesta u oferta) llega como varias lineas con el mismo orderRef.
+ *         REFUND_PENDING = linea cobrada que no cayo (hay que devolverla desde el portal de Nayax).
+ * Recibe: { machine, visual, themes: { day, night }, ads, offers, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
  *
  * Las ventas se aplican ANTES de devolver el stock, asi la maquina nunca recibe un stock viejo.
  * Cada venta lleva un id unico generado en la maquina: si se reenvia, no se cuenta dos veces.
  */
 
-const RESULTS = new Set(["OK", "DENIED", "PAY_TIMEOUT", "CANCELLED", "DISPENSE_FAILED", "UNAVAILABLE"]);
+const RESULTS = new Set(["OK", "DENIED", "PAY_TIMEOUT", "CANCELLED", "DISPENSE_FAILED", "UNAVAILABLE", "REFUND_PENDING"]);
 
-type SaleIn = { id?: string; lane?: number; price?: number; result?: string; laneEmpty?: boolean; createdAt?: string };
+type SaleIn = {
+  id?: string;
+  lane?: number;
+  price?: number;
+  result?: string;
+  laneEmpty?: boolean;
+  createdAt?: string;
+  orderRef?: string;
+  offerId?: number;
+};
 
 export async function POST(req: NextRequest) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
@@ -52,9 +63,14 @@ export async function POST(req: NextRequest) {
             )
           ).rows[0]
         : undefined;
+      const offerId = Number(s.offerId) || null;
+      const offerName = offerId
+        ? ((await c.query("SELECT name FROM offers WHERE id = $1", [offerId])).rows[0]?.name ?? "")
+        : "";
       const ins = await c.query(
-        `INSERT INTO sales (machine_id, client_id, lane, product_id, product_name, price, cost, vat, result, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        `INSERT INTO sales (machine_id, client_id, lane, product_id, product_name, price, cost, vat, result, created_at,
+                            order_ref, offer_id, offer_name)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (client_id) DO NOTHING RETURNING id`,
         [
           machine.id,
@@ -67,6 +83,9 @@ export async function POST(req: NextRequest) {
           info?.vat ?? 21,
           s.result,
           created,
+          s.orderRef ? String(s.orderRef).slice(0, 80) : null,
+          offerName ? offerId : null,
+          offerName,
         ]
       );
       ack.push(s.id);
@@ -92,7 +111,7 @@ export async function POST(req: NextRequest) {
     ]);
   });
 
-  const [lanes, categories, ads] = await Promise.all([
+  const [lanes, categories, ads, offers, offerItems] = await Promise.all([
     query<{
       lane: number;
       enabled: boolean;
@@ -118,6 +137,12 @@ export async function POST(req: NextRequest) {
     query<{ id: number; kind: string; url: string; duration_s: number }>(
       "SELECT id, kind, url, duration_s FROM ads WHERE active ORDER BY sort, id"
     ),
+    query<{ id: number; name: string; description: string; price: string; image_url: string; auto_apply: boolean }>(
+      "SELECT id, name, description, price::text, image_url, auto_apply FROM offers WHERE active ORDER BY sort, id"
+    ),
+    query<{ offer_id: number; product_id: number; qty: number }>(
+      "SELECT oi.offer_id, oi.product_id, oi.qty FROM offer_items oi JOIN products p ON p.id = oi.product_id AND p.active"
+    ),
   ]);
   const visual = readVisual(machine.ui);
 
@@ -126,6 +151,15 @@ export async function POST(req: NextRequest) {
     visual,
     themes: { day: themeByKey(visual.theme), night: themeByKey(visual.nightTheme) },
     ads: ads.map((a) => ({ id: a.id, kind: a.kind, url: a.url, durationS: a.duration_s })),
+    offers: offers.map((o) => ({
+      id: o.id,
+      name: o.name,
+      description: o.description,
+      price: Number(o.price),
+      imageUrl: o.image_url,
+      autoApply: o.auto_apply,
+      items: offerItems.filter((i) => i.offer_id === o.id).map((i) => ({ productId: i.product_id, qty: i.qty })),
+    })),
     categories,
     lanes: lanes.map((l) => ({
       lane: l.lane,

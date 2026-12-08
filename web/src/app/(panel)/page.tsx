@@ -38,6 +38,11 @@ export default async function Inicio() {
     ),
   ]);
 
+  const refunds = showMoney
+    ? (await query<{ n: number; total: string }>(
+        "SELECT count(*)::int AS n, coalesce(sum(price), 0)::text AS total FROM sales WHERE result = 'REFUND_PENDING'"
+      ))[0]
+    : { n: 0, total: "0" };
   const online = ms.filter((m) => isOnline(m.last_seen)).length;
   const t = today[0];
   const max = Math.max(1, ...days.map((d) => Number(d.total)));
@@ -45,6 +50,11 @@ export default async function Inicio() {
   return (
     <>
       <PageHeader title={`Hola, ${user.name.split(" ")[0]}`} subtitle="Resumen de hoy" />
+      {refunds.n > 0 && (
+        <Link href="/pedidos?resultado=REFUND_PENDING" className="mb-6 block rounded-2xl bg-sys-orange/10 px-4 py-3 text-[14px] text-[#8a4a00]">
+          Hay <b>{refunds.n}</b> {refunds.n === 1 ? "producto cobrado" : "productos cobrados"} que no cayeron ({euros(refunds.total)}). Devuélvelos desde el portal de Nayax y márcalos aquí →
+        </Link>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat

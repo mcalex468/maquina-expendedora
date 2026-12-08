@@ -57,3 +57,16 @@
     @apply bg-white/70 backdrop-blur-xl backdrop-saturate-150;
   }
 }
+
+/* Vista previa de la pantalla de la maquina: movimiento automatico */
+@keyframes pp-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.pp-marquee { animation: pp-marquee var(--pp-speed, 18s) linear infinite; }
+.pp-marquee-rev { animation: pp-marquee var(--pp-speed, 18s) linear infinite reverse; }
+@keyframes pp-show {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.pp-show { animation: pp-show 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
