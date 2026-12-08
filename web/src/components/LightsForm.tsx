@@ -29,9 +29,9 @@ export function LightsForm({ id, initial, action }: { id: number; initial: Light
   const mode = LIGHT_MODES.find((m) => m.key === l.mode) ?? LIGHT_MODES[0];
 
   return (
-    <form action={action} className="card max-w-3xl space-y-6 p-8" id="luces">
+    <form action={action} className="card max-w-3xl scroll-mt-20 space-y-6 p-8" id="luces">
       <input type="hidden" name="id" value={id} />
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div>
           <h2 className="text-[17px] font-semibold">Luces</h2>
           <p className="mt-1 text-[14px] text-ink-3">
@@ -57,7 +57,7 @@ export function LightsForm({ id, initial, action }: { id: number; initial: Light
               {LIGHT_MODES.filter((m) => m.group === g).map((m) => (
                 <label
                   key={m.key}
-                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 text-[14px] transition ${
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-[13px] leading-tight transition sm:gap-3 sm:text-[14px] ${
                     l.mode === m.key ? "border-ink bg-canvas" : "border-hairline hover:bg-canvas"
                   }`}
                 >

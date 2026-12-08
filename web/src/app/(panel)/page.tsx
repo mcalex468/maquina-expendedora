@@ -56,7 +56,7 @@ export default async function Inicio() {
         </Link>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat
           label="Máquinas online"
           value={`${online} / ${ms.length}`}
@@ -84,20 +84,21 @@ export default async function Inicio() {
       </div>
 
       {showMoney && (
-        <div className="mt-8 grid gap-6 lg:grid-cols-5">
+        <div className="mt-6 grid gap-4 sm:mt-8 sm:gap-6 lg:grid-cols-5">
           <div className="card lg:col-span-3">
             <SectionTitle>Ventas de los últimos 7 días</SectionTitle>
-            <div className="flex h-52 items-end gap-3">
+            <div className="flex h-52 items-end gap-1.5 sm:gap-3">
               {days.map((d) => (
                 <div key={d.day} className="flex flex-1 flex-col items-center gap-1">
-                  <div className="text-[11px] font-medium text-ink-3">{Number(d.total) > 0 ? euros(d.total) : ""}</div>
+                  <div className="whitespace-nowrap text-[10px] font-medium text-ink-3 sm:text-[11px]">{Number(d.total) > 0 ? euros(d.total).replace(",00", "") : ""}</div>
                   <div
                     className={`w-full rounded-lg ${Number(d.total) > 0 ? "bg-gradient-to-t from-brand-600 to-brand-500" : "bg-black/[0.06]"}`}
                     style={{ height: `${Math.max(4, (Number(d.total) / max) * 160)}px` }}
                     title={`${d.n} ventas`}
                   />
-                  <div className="text-[11px] capitalize text-ink-4">
-                    {new Date(d.day + "T12:00:00").toLocaleDateString("es-ES", { weekday: "short", day: "numeric" })}
+                  <div className="whitespace-nowrap text-[10px] capitalize text-ink-4 sm:text-[11px]">
+                    {new Date(d.day + "T12:00:00").toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "")}
+                    <span className="hidden sm:inline"> {new Date(d.day + "T12:00:00").getDate()}</span>
                   </div>
                 </div>
               ))}

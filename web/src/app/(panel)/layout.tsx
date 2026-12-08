@@ -52,19 +52,22 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
       {/* Movil: barra superior translucida con menu desplegable */}
       <details className="glass group sticky top-0 z-30 border-b border-hairline/60 md:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 [&::-webkit-details-marker]:hidden">
           <Wordmark />
-          <span className="rounded-full p-2 text-ink-2 hover:bg-black/[0.05]">
+          <span className="rounded-full p-2 text-ink-2 hover:bg-black/[0.05] group-open:bg-black/[0.06]">
             <Icon name="menu" size={20} />
           </span>
         </summary>
-        <nav className="px-3 pb-3">
-          <NavLinks links={links} />
-        </nav>
-        {account}
+        {/* El menu se superpone al contenido en vez de empujarlo hacia abajo */}
+        <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-60px)] overflow-y-auto border-b border-hairline/60 bg-white shadow-lift">
+          <nav className="px-3 py-3">
+            <NavLinks links={links} />
+          </nav>
+          {account}
+        </div>
       </details>
 
-      <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-10">
+      <main className="min-w-0 flex-1 px-3.5 pb-10 pt-5 md:px-10 md:py-10">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

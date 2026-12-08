@@ -34,20 +34,20 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
       />
       {ok && <Notice tone="ok">Cambios guardados.</Notice>}
       <div className="mb-6 flex flex-wrap items-center gap-3">
-      <form className="relative max-w-sm flex-1">
+      <form className="relative w-full sm:max-w-sm sm:flex-1">
         <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-4" />
         <input name="q" defaultValue={q} placeholder="Buscar" className="input pl-10" />
       </form>
         {all.some((p) => p.adult_only) && (
-          <div className="flex items-center gap-2 rounded-full bg-white p-1 shadow-soft">
-            <span className="pl-3 text-[13px] text-ink-3">Productos +18</span>
-            <form action={setAdultVisible}>
+          <div className="flex w-full items-center gap-1.5 rounded-full bg-white p-1 shadow-soft sm:w-auto">
+            <span className="whitespace-nowrap pl-3 pr-1 text-[13px] text-ink-3">+18</span>
+            <form action={setAdultVisible} className="flex-1 sm:flex-none">
               <input type="hidden" name="show" value="0" />
-              <button className="btn-secondary px-4 py-1.5">Ocultar todos</button>
+              <button className="btn-secondary w-full whitespace-nowrap !px-4 !py-1.5">Ocultar todos</button>
             </form>
-            <form action={setAdultVisible}>
+            <form action={setAdultVisible} className="flex-1 sm:flex-none">
               <input type="hidden" name="show" value="1" />
-              <button className="btn-secondary px-4 py-1.5">Mostrar todos</button>
+              <button className="btn-secondary w-full whitespace-nowrap !px-4 !py-1.5">Mostrar todos</button>
             </form>
           </div>
         )}
@@ -62,8 +62,8 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
             const margin = p.price > 0 && p.cost > 0 ? Math.round(((p.price - p.cost) / p.price) * 100) : null;
             return (
               <div key={p.id} className={`card relative p-0 transition duration-300 hover:-translate-y-0.5 hover:shadow-lift ${visibleToday(p) ? "" : "opacity-60"}`}>
-              <Link href={`/productos/${p.id}`} className="flex gap-4 p-4 pr-16">
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-canvas">
+              <Link href={`/productos/${p.id}`} className="flex gap-3 p-3 pr-16 sm:gap-4 sm:p-4">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-canvas sm:h-24 sm:w-24">
                   {p.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.image_url} alt="" className="h-full w-full object-cover" />

@@ -57,7 +57,7 @@ export function StockGrid({
 
   return (
     <>
-      <div className="card mb-6 flex flex-wrap items-center gap-x-10 gap-y-4">
+      <div className="card mb-6 flex flex-wrap items-center gap-x-10 gap-y-4 max-sm:gap-x-6">
         <div>
           <div className="text-[13px] text-ink-3">Unidades</div>
           <div className="text-[28px] font-semibold tracking-tightest">
@@ -65,7 +65,7 @@ export function StockGrid({
             <span className="text-[17px] font-normal text-ink-4"> / {capacity}</span>
           </div>
         </div>
-        <div className="min-w-48 flex-1">
+        <div className="order-last w-full sm:order-none sm:w-auto sm:min-w-48 sm:flex-1">
           <div className="mb-2 flex justify-between text-[13px] text-ink-3">
             <span>Llenado</span>
             <span className="font-medium text-ink">{pct}%</span>
@@ -78,7 +78,7 @@ export function StockGrid({
           <div className="text-[13px] text-ink-3">Agotados</div>
           <div className={`text-[28px] font-semibold tracking-tightest ${empty ? "text-[#d70015]" : ""}`}>{empty}</div>
         </div>
-        <button className="btn-primary px-6 py-3" disabled={pending} onClick={() => fill("all", "toda la máquina")}>
+        <button className="btn-primary order-last w-full px-6 py-3 sm:order-none sm:w-auto" disabled={pending} onClick={() => fill("all", "toda la máquina")}>
           <Icon name="check" />
           Llenar toda la máquina
         </button>
@@ -108,7 +108,7 @@ export function StockGrid({
               </button>
             </div>
             <div className="overflow-x-auto pb-1">
-              <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(130px, 1fr))` }}>
+              <div className="grid gap-2 sm:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(${cols > 4 ? 120 : 0}px, 1fr))` }}>
                 {Array.from({ length: cols }, (_, j) => r * 100 + j + 1).map((n) => {
                   const l = byLane.get(n);
                   if (!l) return <div key={n} />;
@@ -119,7 +119,7 @@ export function StockGrid({
                       <button
                         key={n}
                         onClick={() => setEditing(l)}
-                        className="flex min-h-[176px] flex-col rounded-2xl border border-dashed border-hairline p-3 text-left text-ink-4 transition hover:border-ink-4 hover:bg-white"
+                        className="flex min-h-[150px] flex-col rounded-2xl border border-dashed border-hairline p-3 text-left text-ink-4 transition hover:border-ink-4 hover:bg-white"
                       >
                         <span className="text-[12px] font-semibold">{n}</span>
                         <span className="m-auto flex flex-col items-center gap-1 text-[13px]">
@@ -133,7 +133,7 @@ export function StockGrid({
                     <button
                       key={n}
                       onClick={() => setEditing(l)}
-                      className={`flex min-h-[176px] flex-col rounded-2xl bg-white p-3 text-left shadow-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-lift ${
+                      className={`flex min-h-[150px] min-w-0 flex-col rounded-2xl bg-white p-2.5 sm:min-h-[176px] sm:p-3 text-left shadow-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-lift ${
                         lv === "off" ? "opacity-50" : ""
                       }`}
                     >
@@ -141,7 +141,7 @@ export function StockGrid({
                         <span className="text-[12px] font-semibold text-ink-4">{n}</span>
                         <span className={`h-2 w-2 rounded-full ${st.dot}`} title={st.label} />
                       </div>
-                      <div className="my-2 flex h-16 items-center justify-center overflow-hidden rounded-xl bg-canvas">
+                      <div className="my-2 flex h-12 items-center sm:h-16 justify-center overflow-hidden rounded-xl bg-canvas">
                         {l.image_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={l.image_url} alt="" className="h-full w-full object-cover" />
@@ -149,19 +149,19 @@ export function StockGrid({
                           <Icon name="image" size={22} className="text-ink-4" />
                         )}
                       </div>
-                      <div className="line-clamp-2 text-[13px] font-medium leading-tight">{l.product_name}</div>
+                      <div className="line-clamp-2 break-words text-[12px] font-medium leading-tight sm:text-[13px]">{l.product_name}</div>
                       {(l.product_active === false || (l.hidden_days ?? []).includes(todayMadrid())) && (
                         <span className="mt-1 w-fit rounded-full bg-sys-orange/15 px-2 py-0.5 text-[11px] font-medium text-[#b35f00]">
-                          {l.product_active === false ? "Oculto en la máquina" : "Oculto hoy"}
+                          {l.product_active === false ? "Oculto" : "Oculto hoy"}
                         </span>
                       )}
                       <div className="mt-auto pt-2">
-                        <div className="flex items-baseline justify-between">
-                          <span className={`text-[17px] font-semibold ${st.text}`}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-1">
+                          <span className={`text-[16px] font-semibold sm:text-[17px] ${st.text}`}>
                             {l.stock}
                             <span className="text-[13px] font-normal text-ink-4">/{l.capacity}</span>
                           </span>
-                          {l.price != null && <span className="text-[12px] text-ink-4">{euros(l.price)}</span>}
+                          {l.price != null && <span className="text-[11px] text-ink-4 sm:text-[12px]">{euros(l.price)}</span>}
                         </div>
                         <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-black/[0.06]">
                           <div className={`h-full rounded-full ${st.bar}`} style={{ width: `${l.capacity ? (l.stock / l.capacity) * 100 : 0}%` }} />

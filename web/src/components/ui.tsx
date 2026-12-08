@@ -18,10 +18,10 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 md:mb-8">
       <div className="min-w-0">
-        <h1 className="text-[30px] font-semibold leading-tight tracking-tightest text-ink md:text-[34px]">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-2xl text-[15px] text-ink-3">{subtitle}</p>}
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tightest text-ink md:text-[34px]">{title}</h1>
+        {subtitle && <p className="mt-1.5 max-w-2xl text-[14px] text-ink-3 md:text-[15px]">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -75,9 +75,9 @@ export function Stat({
   }[tone];
   const body = (
     <div className="card h-full transition duration-300 hover:-translate-y-0.5 hover:shadow-lift">
-      <div className="text-[13px] font-medium text-ink-3">{label}</div>
-      <div className={`mt-2 text-[32px] font-semibold leading-none tracking-tightest ${color}`}>{value}</div>
-      {hint && <div className="mt-2 text-[13px] text-ink-4">{hint}</div>}
+      <div className="text-[12px] font-medium text-ink-3 sm:text-[13px]">{label}</div>
+      <div className={`mt-2 text-[24px] font-semibold leading-none tracking-tightest sm:text-[32px] ${color}`}>{value}</div>
+      {hint && <div className="mt-2 text-[12px] leading-snug text-ink-4 sm:text-[13px]">{hint}</div>}
     </div>
   );
   return href ? <Link href={href}>{body}</Link> : body;

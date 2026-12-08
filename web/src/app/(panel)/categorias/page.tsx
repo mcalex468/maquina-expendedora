@@ -38,18 +38,21 @@ export default async function CategoriasPage() {
         <div className="space-y-2">
           {cats.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center gap-2 border-b border-hairline/50 pb-3">
-              <form action={save} className="flex flex-1 flex-wrap items-center gap-2">
+              {/* display: contents -> los campos se colocan en la fila (en movil: orden y nombre arriba, el resto debajo) */}
+              <form action={save} className="contents">
                 <input type="hidden" name="id" value={c.id} />
-                <input name="sort" type="number" defaultValue={c.sort} className="input w-20" title="Orden" />
-                <input name="code" defaultValue={c.code} className="input w-24" placeholder="Código" />
-                <input name="name" defaultValue={c.name} className="input min-w-40 flex-1" />
-                <span className="w-24 text-[12px] text-ink-4">{c.n} productos</span>
-                <button className="btn-secondary px-3 py-1.5">Guardar</button>
+                <input name="sort" type="number" defaultValue={c.sort} className="input w-16 sm:w-20" title="Orden" />
+                <input name="code" defaultValue={c.code} className="input order-3 w-24 sm:order-none" placeholder="Código" />
+                <input name="name" defaultValue={c.name} className="input w-[calc(100%-4.5rem)] sm:w-auto sm:min-w-40 sm:flex-1" />
+                <span className="order-4 flex-1 whitespace-nowrap text-[12px] text-ink-4 sm:order-none sm:w-24 sm:flex-none">
+                  {c.n} {c.n === 1 ? "producto" : "productos"}
+                </span>
+                <button className="btn-secondary order-5 !px-3 !py-1.5 sm:order-none">Guardar</button>
               </form>
-              <form action={remove}>
+              <form action={remove} className="order-6 sm:order-none">
                 <input type="hidden" name="id" value={c.id} />
                 <ConfirmButton
-                  className="btn-danger px-3 py-1.5"
+                  className="btn-danger !px-3 !py-1.5"
                   message={`¿Borrar la categoría "${c.name}"? Sus productos quedarán sin categoría.`}
                 >
                   Borrar
@@ -59,10 +62,10 @@ export default async function CategoriasPage() {
           ))}
         </div>
         <form action={save} className="mt-5 flex flex-wrap items-center gap-2">
-          <input name="sort" type="number" defaultValue={cats.length} className="input w-20" title="Orden" />
-          <input name="code" className="input w-24" placeholder="Código" />
-          <input name="name" required className="input min-w-40 flex-1" placeholder="Nueva categoría" />
-          <button className="btn-primary">Añadir</button>
+          <input name="sort" type="number" defaultValue={cats.length} className="input w-16 sm:w-20" title="Orden" />
+          <input name="code" className="input order-3 w-24 sm:order-none" placeholder="Código" />
+          <input name="name" required className="input w-[calc(100%-4.5rem)] sm:w-auto sm:min-w-40 sm:flex-1" placeholder="Nueva categoría" />
+          <button className="btn-primary order-4 flex-1 sm:order-none sm:flex-none">Añadir</button>
         </form>
       </div>
     </>

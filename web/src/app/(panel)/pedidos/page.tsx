@@ -43,7 +43,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         }
       />
 
-      <form className="card mb-6 grid gap-4 sm:grid-cols-5">
+      <form className="card mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
         <div>
           <label className="label">Desde</label>
           <input type="date" name="desde" defaultValue={sp.desde} className="input" />
@@ -74,7 +74,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             ))}
           </select>
         </div>
-        <div className="flex items-end gap-2">
+        <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
           <button className="btn-primary flex-1">Filtrar</button>
           <Link href="/pedidos" className="btn-secondary">
             Limpiar
@@ -82,7 +82,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
         </div>
       </form>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <Stat label="Ventas cobradas" value={totals.ok} hint={`de ${totals.n} intentos`} />
         <Stat label="Importe" value={euros(totals.total)} />
         <Stat label="Beneficio" value={euros(totals.profit)} tone="green" hint="Precio − coste" />
@@ -92,7 +92,38 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
       {rows.length === 0 ? (
         <Empty>No hay pedidos con estos filtros.</Empty>
       ) : (
-        <div className="card overflow-x-auto p-2">
+        <>
+        {/* Movil: lista */}
+        <ul className="card divide-y divide-hairline/60 py-1 sm:hidden">
+          {rows.map((r) => (
+            <li key={r.id} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[15px] font-medium leading-snug">{r.product_name || "—"}</div>
+                  {r.offer_name && <div className="text-[12px] text-brand-600">{`Oferta: ${r.offer_name}`}</div>}
+                  {!r.offer_name && r.order_ref && <div className="text-[12px] text-ink-4">Cesta de varios productos</div>}
+                  <div className="mt-0.5 text-[12px] text-ink-4">
+                    {fecha(r.created_at)} · carril {r.lane ?? "—"}
+                    {ms.length > 1 && r.machine_name ? ` · ${r.machine_name}` : ""}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-[15px] font-semibold">{euros(r.price)}</div>
+                  <div className="mt-1">
+                    <Badge tone={RESULTS[r.result]?.tone}>{RESULTS[r.result]?.label ?? r.result}</Badge>
+                  </div>
+                </div>
+              </div>
+              {r.result === "REFUND_PENDING" && (
+                <form action={markRefunded} className="mt-2">
+                  <input type="hidden" name="id" value={r.id} />
+                  <button className="btn-secondary w-full !py-2 text-[13px]">Ya lo he devuelto en Nayax</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="card hidden overflow-x-auto p-2 sm:block">
           <table className="table">
             <thead>
               <tr>
@@ -130,6 +161,7 @@ export default async function PedidosPage({ searchParams }: { searchParams: Prom
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {pages > 1 && (
