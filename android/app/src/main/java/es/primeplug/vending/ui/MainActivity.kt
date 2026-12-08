@@ -1,51 +1,101 @@
 package es.primeplug.vending.ui
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
-import android.widget.Button
+import android.view.animation.LinearInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import es.primeplug.vending.Machine
-import es.primeplug.vending.core.SaleOutcome
+import es.primeplug.vending.core.LineResult
+import es.primeplug.vending.core.OrderLine
+import es.primeplug.vending.core.OrderOutcome
+import es.primeplug.vending.core.OrderRunner
 import es.primeplug.vending.core.SaleResult
-import es.primeplug.vending.core.SaleRunner
 import es.primeplug.vending.core.SaleStage
-import es.primeplug.vending.data.Product
+import es.primeplug.vending.core.buildLines
+import es.primeplug.vending.core.priceCart
+import es.primeplug.vending.data.CAd
+import es.primeplug.vending.data.COffer
+import es.primeplug.vending.data.CProduct
+import es.primeplug.vending.data.Catalog
+import es.primeplug.vending.data.Palette
 
 /**
- * Pantalla de venta para el cliente.
+ * Pantalla de venta para el cliente (v0.2): lo que se ve lo decide la web (App visual).
+ * - 4 estilos: carrusel, cuadricula, escaparate y filas, con movimiento automatico.
+ * - Categorias + "Ofertas", cesta con ofertas automaticas, modo dia/noche, anuncios en reposo.
+ * - Logo arriba al centro, imagen de pie abajo a la izquierda, Instagram/web y QR de resenas abajo a la derecha.
  * Administracion: tocar 5 veces seguidas la esquina superior izquierda -> PIN.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
+    private lateinit var root: FrameLayout
     private lateinit var content: FrameLayout
-    private var statusView: TextView? = null
-    private var stageView: TextView? = null
-    private var cancelButton: Button? = null
+    private var adsLayer: FrameLayout? = null
+
+    private var catalog: Catalog = Machine.catalog()
+    private var night = false
+    private var category: Int? = ALL // ALL, OFFERS o id de categoria
+    private val cart = linkedMapOf<Int, Int>() // productId -> cantidad
     private var busy = false
-    private var runner: SaleRunner? = null
+    private var runner: OrderRunner? = null
+    private var stageView: TextView? = null
+    private var cancelButton: TextView? = null
+    private var mover: Runnable? = null
+    private var pausedUntil = 0L
+    private var lastTouch = System.currentTimeMillis()
     private var cornerTaps = 0
     private var cornerFirstTap = 0L
+    private var adIndex = 0
+    private var dirty = false
+    private var arrowAnim: ValueAnimator? = null
 
-    private val backToCatalog = Runnable { if (!busy) showCatalog() }
-    private val statusTick = object : Runnable {
+    private val pal: Palette get() = if (night) catalog.night else catalog.day
+
+    private val onCatalog: (Catalog) -> Unit = {
+        if (busy || adsLayer != null) {
+            dirty = true
+        } else {
+            catalog = Machine.catalog()
+            showStore()
+        }
+    }
+
+    private val idleCheck = object : Runnable {
         override fun run() {
-            statusView?.text = Machine.statusLine()
+            val idleMs = catalog.visual.idleSeconds * 1000L
+            if (!busy && adsLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
+                if (cart.isNotEmpty()) {
+                    cart.clear()
+                    showStore()
+                }
+                showAds()
+            }
             ui.postDelayed(this, 2000)
         }
     }
@@ -53,29 +103,44 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val root = FrameLayout(this)
-        root.setBackgroundColor(Colors.BG)
+        root = FrameLayout(this)
         content = FrameLayout(this)
         root.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        // Zona invisible para entrar en administracion
         val corner = View(this)
         corner.setOnClickListener { onCornerTap() }
         root.addView(corner, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.TOP or Gravity.START))
         setContentView(root)
         Machine.start()
-        showCatalog()
+        Machine.sync.addListener(onCatalog)
+        showStore()
+    }
+
+    override fun onDestroy() {
+        Machine.sync.removeListener(onCatalog)
+        super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
         hideSystemUi()
-        ui.post(statusTick)
-        if (!busy) showCatalog()
+        lastTouch = System.currentTimeMillis()
+        ui.post(idleCheck)
+        if (!busy) {
+            catalog = Machine.catalog()
+            showStore()
+        }
     }
 
     override fun onPause() {
         super.onPause()
-        ui.removeCallbacks(statusTick)
+        ui.removeCallbacks(idleCheck)
+        stopMover()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        lastTouch = System.currentTimeMillis()
+        pausedUntil = lastTouch + 8000 // al tocar, el movimiento automatico se para un rato
+        return super.dispatchTouchEvent(ev)
     }
 
     @Suppress("OVERRIDE_DEPRECATION")
@@ -83,184 +148,736 @@ class MainActivity : Activity() {
         // Bloqueado: el cliente no debe salir de la app
     }
 
-    // ------------------------------------------------------------ catalogo
-    private fun showCatalog() {
-        ui.removeCallbacks(backToCatalog)
+    // ================================================================ tienda
+    private fun showStore() {
+        stopMover()
         stageView = null
         cancelButton = null
         content.removeAllViews()
+        root.setBackgroundColor(pal.background)
+        val v = catalog.visual
 
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(32), dp(48), dp(32), dp(16))
-        col.addView(label(Machine.store.config.title, 56f, Colors.FG, bold = true, center = true))
-        col.addView(label("Toca un producto  ·  Pago con tarjeta o móvil", 22f, Colors.MUTED, center = true)
-            .apply { setPadding(0, dp(8), 0, dp(28)) })
+        col.setPadding(dp(28), dp(28), dp(28), dp(20))
 
-        val grid = GridLayout(this)
-        grid.columnCount = 2
-        val width = resources.displayMetrics.widthPixels - dp(64)
-        val cardW = width / 2 - dp(16)
-        val visible = Machine.store.products.filter { it.enabled }.sortedBy { it.lane }
-        for (p in visible) {
-            val lp = GridLayout.LayoutParams()
-            lp.width = cardW
-            lp.height = dp(320)
-            lp.setMargins(dp(8), dp(8), dp(8), dp(8))
-            grid.addView(productCard(p), lp)
-        }
-        if (visible.isEmpty()) {
-            col.addView(label("No hay productos configurados", 26f, Colors.MUTED, center = true))
-        }
-        val scroll = ScrollView(this)
-        scroll.addView(grid, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
-        col.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        col.addView(header(), LinearLayout.LayoutParams(MATCH_PARENT, dp(150)))
+        if (v.showCategories) categoryTabs()?.let { col.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
 
-        val status = label(Machine.statusLine(), 15f, Colors.MUTED, center = true)
-        statusView = status
-        col.addView(status)
+        val area = FrameLayout(this)
+        col.addView(area, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
+        fillProducts(area)
+
+        if (v.allowCart && cart.isNotEmpty()) col.addView(cartBar(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        col.addView(footer(), LinearLayout.LayoutParams(MATCH_PARENT, dp(150)).apply { topMargin = dp(12) })
         content.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
-    private fun productCard(p: Product): View {
-        val soldOut = p.stock <= 0
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.VERTICAL
-        card.gravity = Gravity.CENTER
-        card.background = rounded(Colors.CARD)
-        card.setPadding(dp(20), dp(20), dp(20), dp(20))
-        card.addView(label(p.name, 26f, Colors.FG, bold = true, center = true))
-        card.addView(label(euros(p.price), 40f, Colors.ACCENT, bold = true, center = true)
-            .apply { setPadding(0, dp(16), 0, dp(12)) })
-        val info = when {
-            soldOut -> "AGOTADO"
-            p.adultOnly -> "Solo mayores de 18"
-            else -> " "
-        }
-        card.addView(label(info, 18f, if (soldOut) Colors.ERR else Colors.MUTED, center = true))
-        if (soldOut) {
-            card.alpha = 0.45f
+    private fun header(): View {
+        val v = catalog.visual
+        val box = FrameLayout(this)
+        if (v.logoUrl.isNotBlank()) {
+            val img = ImageView(this)
+            img.scaleType = ImageView.ScaleType.FIT_CENTER
+            Images.load(img, v.logoUrl, Machine.sync, 700)
+            box.addView(img, FrameLayout.LayoutParams(dp(520), dp(140), Gravity.CENTER))
         } else {
-            card.setOnClickListener { onProductTap(p) }
+            box.addView(label(v.welcome.ifBlank { "PRIMEPLUG" }, 52f, pal.text, bold = true, center = true).apply {
+                letterSpacing = -0.02f
+            }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         }
-        return card
+        if (v.allowNightToggle) {
+            val t = pill(if (night) "☀" else "☾", pal.surface, pal.text, 30f)
+            t.setOnClickListener {
+                night = !night
+                showStore()
+            }
+            box.addView(t, FrameLayout.LayoutParams(dp(84), dp(84), Gravity.END or Gravity.CENTER_VERTICAL))
+        }
+        return box
     }
 
-    private fun onProductTap(p: Product) {
+    private fun categoryTabs(): View? {
+        val visible = catalog.visibleProducts()
+        val cats = catalog.categories.filter { c -> visible.any { it.first.categoryId == c.id } }
+        val offers = catalog.availableOffers()
+        if (cats.isEmpty() && offers.isEmpty()) {
+            category = ALL
+            return null
+        }
+        if (category == OFFERS && offers.isEmpty()) category = ALL
+        if (category != ALL && category != OFFERS && cats.none { it.id == category }) category = ALL
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        val tabs = mutableListOf<Pair<Int?, String>>(ALL to "Todo")
+        if (offers.isNotEmpty()) tabs.add(OFFERS to "Ofertas")
+        cats.forEach { tabs.add(it.id to it.name) }
+        for ((id, name) in tabs) {
+            val sel = id == category
+            val chip = pill(name, if (sel) pal.button else pal.surface, if (sel) pal.buttonText else pal.text, 21f)
+            chip.setPadding(dp(28), dp(14), dp(28), dp(14))
+            chip.setOnClickListener {
+                category = id
+                showStore()
+            }
+            row.addView(chip, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
+        }
+        val sc = HorizontalScrollView(this)
+        sc.isHorizontalScrollBarEnabled = false
+        sc.addView(row)
+        return sc
+    }
+
+    /** Tarjetas que tocan segun la pestana: ofertas primero en "Todo". */
+    private sealed class Item {
+        class P(val p: CProduct, val stock: Int) : Item()
+        class O(val o: COffer) : Item()
+    }
+
+    private fun items(): List<Item> {
+        val prods = catalog.visibleProducts()
+        val offers = catalog.availableOffers()
+        return when (category) {
+            OFFERS -> offers.map { Item.O(it) }
+            ALL -> offers.map { Item.O(it) } + prods.map { Item.P(it.first, it.second) }
+            else -> prods.filter { it.first.categoryId == category }.map { Item.P(it.first, it.second) }
+        }
+    }
+
+    private fun fillProducts(area: FrameLayout) {
+        val list = items()
+        if (list.isEmpty()) {
+            area.addView(label("Ahora mismo no hay productos disponibles", 26f, pal.muted, center = true),
+                FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
+            return
+        }
+        when (catalog.visual.layout) {
+            "cuadricula" -> gridLayout(area, list)
+            "filas" -> rowsLayout(area, list)
+            "escaparate" -> showcaseLayout(area, list)
+            else -> carouselLayout(area, list)
+        }
+    }
+
+    // ---------------------------------------------------------------- estilos
+    private fun gridLayout(area: FrameLayout, list: List<Item>) {
+        val w = resources.displayMetrics.widthPixels - dp(56)
+        val cardW = (w - dp(16)) / 2
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        list.chunked(2).forEach { pair ->
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            pair.forEachIndexed { i, it ->
+                row.addView(card(it, big = false), LinearLayout.LayoutParams(cardW, dp(540)).apply { if (i == 0) marginEnd = dp(16) })
+            }
+            col.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(16) })
+        }
+        val sc = ScrollView(this)
+        sc.isVerticalScrollBarEnabled = false
+        sc.addView(col)
+        area.addView(sc, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        autoScroll(sc)
+    }
+
+    private fun rowsLayout(area: FrameLayout, list: List<Item>) {
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        list.forEach { col.addView(rowCard(it), LinearLayout.LayoutParams(MATCH_PARENT, dp(220)).apply { bottomMargin = dp(14) }) }
+        val sc = ScrollView(this)
+        sc.isVerticalScrollBarEnabled = false
+        sc.addView(col)
+        area.addView(sc, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        autoScroll(sc)
+    }
+
+    /** Tarjetas grandes una al lado de otra; pasan solas a la siguiente. */
+    private fun carouselLayout(area: FrameLayout, list: List<Item>) {
+        val w = resources.displayMetrics.widthPixels - dp(56)
+        val cardW = (w * 0.82f).toInt()
+        val gap = dp(20)
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding((w - cardW) / 2, 0, (w - cardW) / 2, 0)
+        list.forEachIndexed { i, it ->
+            row.addView(card(it, big = true), LinearLayout.LayoutParams(cardW, MATCH_PARENT).apply { if (i < list.lastIndex) marginEnd = gap })
+        }
+        val sc = object : HorizontalScrollView(this) {
+            override fun onTouchEvent(ev: MotionEvent): Boolean {
+                val r = super.onTouchEvent(ev)
+                if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_CANCEL) {
+                    // encajar en la tarjeta mas cercana
+                    val step = cardW + gap
+                    post { smoothScrollTo(((scrollX + step / 2) / step) * step, 0) }
+                }
+                return r
+            }
+        }
+        sc.isHorizontalScrollBarEnabled = false
+        sc.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
+        area.addView(sc, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        if (list.size > 1) autoPage(list.size) { i -> sc.smoothScrollTo(i * (cardW + gap), 0) }
+    }
+
+    /** Un producto grande en el centro y miniaturas debajo. */
+    private fun showcaseLayout(area: FrameLayout, list: List<Item>) {
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        val stage = FrameLayout(this)
+        col.addView(stage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        val thumbs = LinearLayout(this)
+        thumbs.orientation = LinearLayout.HORIZONTAL
+        val tsc = HorizontalScrollView(this)
+        tsc.isHorizontalScrollBarEnabled = false
+        tsc.addView(thumbs)
+        col.addView(tsc, LinearLayout.LayoutParams(MATCH_PARENT, dp(170)).apply { topMargin = dp(16) })
+        val thumbViews = list.map { thumb(it) }
+        var current = -1
+        fun show(i: Int) {
+            if (i == current) return
+            current = i
+            val next = card(list[i], big = true)
+            next.alpha = 0f
+            stage.addView(next, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            next.animate().alpha(1f).setDuration((450 * catalog.visual.speedFactor).toLong()).withEndAction {
+                while (stage.childCount > 1) stage.removeViewAt(0)
+            }.start()
+            thumbViews.forEachIndexed { j, t -> t.alpha = if (j == i) 1f else 0.5f }
+            val t = thumbViews[i]
+            tsc.post { tsc.smoothScrollTo(maxOf(0, t.left - (tsc.width - t.width) / 2), 0) }
+        }
+        thumbViews.forEachIndexed { i, t ->
+            t.setOnClickListener { show(i); pager?.set(i) }
+            thumbs.addView(t, LinearLayout.LayoutParams(dp(150), MATCH_PARENT).apply { marginEnd = dp(12) })
+        }
+        area.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        show(0)
+        if (list.size > 1) autoPage(list.size) { show(it) }
+    }
+
+    // ---------------------------------------------------------------- movimiento automatico
+    private class Pager(var index: Int) {
+        fun set(i: Int) { index = i }
+    }
+    private var pager: Pager? = null
+
+    private fun stopMover() {
+        mover?.let { ui.removeCallbacks(it) }
+        mover = null
+        pager = null
+    }
+
+    private fun autoPage(count: Int, go: (Int) -> Unit) {
+        if (!catalog.visual.autoMove) return
+        val p = Pager(0)
+        pager = p
+        val delay = (5000 * catalog.visual.speedFactor).toLong()
+        val r = object : Runnable {
+            override fun run() {
+                if (System.currentTimeMillis() >= pausedUntil && !busy) {
+                    p.index = (p.index + 1) % count
+                    go(p.index)
+                }
+                ui.postDelayed(this, delay)
+            }
+        }
+        mover = r
+        ui.postDelayed(r, delay)
+    }
+
+    /** Desplazamiento lento hacia abajo; al llegar al final vuelve arriba. */
+    private fun autoScroll(sc: ScrollView) {
+        if (!catalog.visual.autoMove) return
+        val stepPx = maxOf(1, (dp(2) / catalog.visual.speedFactor).toInt())
+        var pauseTicks = 60
+        val r = object : Runnable {
+            override fun run() {
+                val child = sc.getChildAt(0)
+                if (child != null && System.currentTimeMillis() >= pausedUntil && !busy) {
+                    val max = child.height - sc.height
+                    if (max > 0) {
+                        if (pauseTicks > 0) pauseTicks--
+                        else if (sc.scrollY >= max) {
+                            sc.smoothScrollTo(0, 0)
+                            pauseTicks = 90
+                        } else sc.scrollBy(0, stepPx)
+                    }
+                }
+                ui.postDelayed(this, 33)
+            }
+        }
+        mover = r
+        ui.postDelayed(r, 1500)
+    }
+
+    // ---------------------------------------------------------------- tarjetas
+    private fun imageBox(url: String, title: String, radius: Int): FrameLayout {
+        val box = FrameLayout(this)
+        box.background = rounded(mix(pal.surface, pal.text, 0.06f), radius)
+        box.clipToOutline = true
+        if (url.isNotBlank()) {
+            val img = ImageView(this)
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            Images.load(img, url, Machine.sync)
+            box.addView(img, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        } else {
+            box.addView(label(title.take(1).uppercase(), 72f, pal.muted, bold = true, center = true),
+                FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        }
+        return box
+    }
+
+    private fun card(item: Item, big: Boolean): View = when (item) {
+        is Item.P -> productCard(item.p, item.stock, big)
+        is Item.O -> offerCard(item.o, big)
+    }
+
+    private fun productCard(p: CProduct, stock: Int, big: Boolean): View {
+        val inCart = cart[p.id] ?: 0
+        val soldOut = stock - inCart <= 0
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = rounded(pal.surface, 28)
+        c.setPadding(dp(16), dp(16), dp(16), dp(20))
+        val img = imageBox(p.imageUrl, p.name, 22)
+        if (p.adultOnly) img.addView(pill("+18", Color.parseColor("#FF3B30"), Color.WHITE, 16f),
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
+        if (inCart > 0) img.addView(pill("$inCart en la cesta", pal.button, pal.buttonText, 16f),
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
+        c.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        c.addView(label(p.name, if (big) 32f else 22f, pal.text, bold = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(4), dp(14), dp(4), 0)
+        })
+        if (big && p.description.isNotBlank()) c.addView(label(p.description, 20f, pal.muted).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(4), dp(6), dp(4), 0)
+        })
+        val bottom = LinearLayout(this)
+        bottom.orientation = LinearLayout.HORIZONTAL
+        bottom.gravity = Gravity.CENTER_VERTICAL
+        bottom.setPadding(dp(4), dp(10), 0, 0)
+        bottom.addView(label(euros(p.price), if (big) 40f else 28f, pal.accent, bold = true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val action = when {
+            soldOut -> pill("Agotado", mix(pal.surface, pal.text, 0.1f), pal.muted, 18f)
+            catalog.visual.allowCart -> pill("+", pal.button, pal.buttonText, 30f)
+            else -> pill("Comprar", pal.button, pal.buttonText, 20f)
+        }
+        bottom.addView(action)
+        c.addView(bottom)
+        if (soldOut) c.alpha = 0.55f else c.setOnClickListener { onProductTap(p, stock) }
+        return c
+    }
+
+    private fun offerCard(o: COffer, big: Boolean): View {
+        val regular = o.items.entries.sumOf { (pid, q) -> (catalog.product(pid)?.price ?: 0.0) * q }
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = rounded(pal.surface, 28)
+        c.setPadding(dp(16), dp(16), dp(16), dp(20))
+        val img = imageBox(o.imageUrl, o.name, 22)
+        img.addView(pill("OFERTA", pal.accent, pal.background, 16f),
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
+        c.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        c.addView(label(o.name, if (big) 32f else 22f, pal.text, bold = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(4), dp(14), dp(4), 0)
+        })
+        val what = o.description.ifBlank {
+            o.items.entries.joinToString(" + ") { (pid, q) -> (if (q > 1) "$q × " else "") + (catalog.product(pid)?.name ?: "") }
+        }
+        c.addView(label(what, if (big) 20f else 16f, pal.muted).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(4), dp(6), dp(4), 0)
+        })
+        val bottom = LinearLayout(this)
+        bottom.orientation = LinearLayout.HORIZONTAL
+        bottom.gravity = Gravity.CENTER_VERTICAL
+        bottom.setPadding(dp(4), dp(10), 0, 0)
+        bottom.addView(label(euros(o.price), if (big) 40f else 28f, pal.accent, bold = true))
+        if (regular > o.price + 0.001) bottom.addView(label(euros(regular), if (big) 22f else 17f, pal.muted).apply {
+            paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            setPadding(dp(12), 0, 0, 0)
+        })
+        bottom.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        bottom.addView(pill("Comprar", pal.button, pal.buttonText, 20f))
+        c.addView(bottom)
+        c.setOnClickListener { buy(emptyMap(), o) }
+        return c
+    }
+
+    private fun rowCard(item: Item): View {
+        val (title, price, url, sub) = when (item) {
+            is Item.P -> listOf(item.p.name, euros(item.p.price), item.p.imageUrl, if (item.p.adultOnly) "+18" else item.p.description)
+            is Item.O -> listOf(item.o.name, euros(item.o.price), item.o.imageUrl, "Oferta")
+        }
+        val stockLeft = if (item is Item.P) item.stock - (cart[item.p.id] ?: 0) else 1
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.background = rounded(pal.surface, 26)
+        r.setPadding(dp(14), dp(14), dp(24), dp(14))
+        r.addView(imageBox(url, title, 20), LinearLayout.LayoutParams(dp(190), MATCH_PARENT))
+        val txt = LinearLayout(this)
+        txt.orientation = LinearLayout.VERTICAL
+        txt.setPadding(dp(22), 0, dp(12), 0)
+        txt.addView(label(title, 26f, pal.text, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        if (sub.isNotBlank()) txt.addView(label(sub, 18f, pal.muted).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        txt.addView(label(price, 32f, pal.accent, bold = true).apply { setPadding(0, dp(6), 0, 0) })
+        r.addView(txt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val action = when {
+            stockLeft <= 0 -> pill("Agotado", mix(pal.surface, pal.text, 0.1f), pal.muted, 18f)
+            item is Item.P && catalog.visual.allowCart -> pill("+", pal.button, pal.buttonText, 30f)
+            else -> pill("Comprar", pal.button, pal.buttonText, 20f)
+        }
+        r.addView(action)
+        if (stockLeft <= 0) r.alpha = 0.55f
+        else r.setOnClickListener {
+            when (item) {
+                is Item.P -> onProductTap(item.p, item.stock)
+                is Item.O -> buy(emptyMap(), item.o)
+            }
+        }
+        return r
+    }
+
+    private fun thumb(item: Item): View {
+        val (title, url) = when (item) {
+            is Item.P -> item.p.name to item.p.imageUrl
+            is Item.O -> item.o.name to item.o.imageUrl
+        }
+        return imageBox(url, title, 20)
+    }
+
+    // ---------------------------------------------------------------- cesta
+    private fun cartCount() = cart.values.sum()
+
+    private fun onProductTap(p: CProduct, stock: Int) {
         if (busy) return
+        if (!catalog.visual.allowCart) {
+            buy(mapOf(p.id to 1), null)
+            return
+        }
+        val inCart = cart[p.id] ?: 0
+        when {
+            inCart >= stock -> toast("No quedan más unidades de ${p.name}")
+            cartCount() >= catalog.visual.maxCartItems -> toast("Máximo ${catalog.visual.maxCartItems} productos por compra")
+            else -> {
+                cart[p.id] = inCart + 1
+                showStore()
+            }
+        }
+    }
+
+    private fun cartBar(): View {
+        val unit = { pid: Int -> catalog.product(pid)?.price ?: 0.0 }
+        val price = priceCart(cart, unit, catalog.offers)
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.background = rounded(pal.surface, 30)
+        bar.setPadding(dp(24), dp(16), dp(16), dp(16))
+        val txt = LinearLayout(this)
+        txt.orientation = LinearLayout.VERTICAL
+        val n = cartCount()
+        txt.addView(label("Tu cesta · $n ${if (n == 1) "producto" else "productos"}", 20f, pal.muted))
+        txt.addView(label(euros(price.total), 36f, pal.text, bold = true))
+        if (price.savings > 0.001) txt.addView(label("Ahorras ${euros(price.savings)} con ofertas", 18f, pal.accent, bold = true))
+        bar.addView(txt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val clear = pill("Vaciar", mix(pal.surface, pal.text, 0.08f), pal.text, 20f)
+        clear.setOnClickListener {
+            cart.clear()
+            showStore()
+        }
+        bar.addView(clear, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(12) })
+        val pay = pill("Pagar", pal.button, pal.buttonText, 26f)
+        pay.setPadding(dp(44), dp(22), dp(44), dp(22))
+        pay.setOnClickListener { buy(cart.toMap(), null) }
+        bar.addView(pay)
+        return bar
+    }
+
+    // ---------------------------------------------------------------- pie
+    private fun footer(): View {
+        val v = catalog.visual
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        if (v.footerImageUrl.isNotBlank()) {
+            val img = ImageView(this)
+            img.scaleType = ImageView.ScaleType.FIT_START
+            img.adjustViewBounds = true
+            Images.load(img, v.footerImageUrl, Machine.sync, 600)
+            row.addView(img, LinearLayout.LayoutParams(dp(260), MATCH_PARENT).apply { marginEnd = dp(16) })
+        }
+        val mid = LinearLayout(this)
+        mid.orientation = LinearLayout.VERTICAL
+        if (v.footer.isNotBlank()) mid.addView(label(v.footer, 18f, pal.muted).apply { maxLines = 2 })
+        if (v.instagram.isNotBlank()) mid.addView(label("Instagram  @" + v.instagram.trim().removePrefix("@").substringAfterLast("instagram.com/").trimEnd('/'), 20f, pal.text, bold = true))
+        if (v.website.isNotBlank()) mid.addView(label(v.website.removePrefix("https://").removePrefix("http://").trimEnd('/'), 20f, pal.text))
+        if (mid.childCount == 0) mid.addView(label("Pago con tarjeta o móvil", 18f, pal.muted))
+        row.addView(mid, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        if (v.reviews.isNotBlank()) {
+            val qrBox = LinearLayout(this)
+            qrBox.orientation = LinearLayout.VERTICAL
+            qrBox.gravity = Gravity.CENTER_HORIZONTAL
+            val qr = ImageView(this)
+            Images.qr(v.reviews, dp(110), pal.text, Color.TRANSPARENT)?.let { qr.setImageBitmap(it) }
+            qrBox.addView(qr, LinearLayout.LayoutParams(dp(110), dp(110)))
+            qrBox.addView(label("Déjanos tu reseña", 14f, pal.muted, center = true))
+            row.addView(qrBox)
+        }
+        return row
+    }
+
+    // ================================================================ compra
+    private fun buy(items: Map<Int, Int>, offer: COffer?) {
+        if (busy) return
+        val built = buildLines(catalog, items, offer)
+        if (built == null) {
+            toast("No hay stock suficiente")
+            return
+        }
         if (!Machine.ready()) {
-            Toast.makeText(this, "Máquina no disponible en este momento", Toast.LENGTH_LONG).show()
+            toast("Máquina no disponible en este momento. Inténtalo en unos minutos.")
             Machine.log.log("VENTA", "Rechazada: ${Machine.statusLine()}")
             return
         }
-        if (p.adultOnly) {
+        val (lines, total) = built
+        if (lines.any { it.adultOnly }) {
             AlertDialog.Builder(this)
-                .setTitle("Producto para mayores de 18 años")
-                .setMessage("¿Confirmas que eres mayor de edad?")
-                .setPositiveButton("Sí, soy mayor de edad") { _, _ -> startSale(p) }
+                .setTitle("Productos para mayores de 18 años")
+                .setMessage("Tu compra incluye productos solo para mayores de edad.\n¿Confirmas que tienes 18 años o más?")
+                .setPositiveButton("Sí, soy mayor de edad") { _, _ -> startOrder(lines, total) }
                 .setNegativeButton("No", null)
                 .show()
-        } else {
-            startSale(p)
-        }
+        } else startOrder(lines, total)
     }
 
-    // ------------------------------------------------------------ venta
-    private fun startSale(p: Product) {
+    private fun startOrder(lines: List<OrderLine>, total: Double) {
         val motor = Machine.motor
         val mdb = Machine.mdb
         if (busy || motor == null || mdb == null) return
         busy = true
-        showPayScreen(p)
+        stopMover()
+        showPayScreen(lines, total)
         val cfg = Machine.store.config
-        val r = SaleRunner(motor, mdb, Machine.log, cfg.motorTimeoutS, cfg.requireDrop, cfg.payTimeoutS * 1000L)
-        r.onStage = { stage -> ui.post { onStage(stage) } }
+        val r = OrderRunner(motor, mdb, Machine.log, cfg.motorTimeoutS, cfg.requireDrop, cfg.payTimeoutS * 1000L)
+        r.onStage = { stage, i, n -> ui.post { onStage(stage, i, n) } }
         runner = r
         Thread({
             val outcome = try {
-                r.run(p.lane, p.price)
+                r.run(lines, total)
             } catch (e: Exception) {
                 Machine.log.log("VENTA", "Error inesperado: ${e.message}")
-                SaleOutcome(SaleResult.UNAVAILABLE)
+                OrderOutcome(SaleResult.UNAVAILABLE, lines.map { LineResult(it, SaleResult.UNAVAILABLE, false) })
             }
-            ui.post { finishSale(p, outcome) }
+            ui.post { finishOrder(outcome) }
         }, "venta").start()
     }
 
-    private fun showPayScreen(p: Product) {
+    private fun showPayScreen(lines: List<OrderLine>, total: Double) {
         content.removeAllViews()
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.gravity = Gravity.CENTER
-        col.setPadding(dp(48), dp(48), dp(48), dp(48))
-        col.addView(label(euros(p.price), 96f, Colors.ACCENT, bold = true, center = true))
-        col.addView(label(p.name, 32f, Colors.FG, center = true))
-        val stage = label("Acerca tu tarjeta o móvil al lector", 30f, Colors.FG, center = true)
-        stage.setPadding(0, dp(60), 0, dp(60))
+        col.setPadding(dp(56), dp(56), dp(56), dp(56))
+        col.addView(label(euros(total), 110f, pal.text, bold = true, center = true))
+        val names = lines.groupBy { it.name }.map { (n, ls) -> (if (ls.size > 1) "${ls.size} × " else "") + n }
+        col.addView(label(names.joinToString("\n"), 26f, pal.muted, center = true).apply { setPadding(0, dp(12), 0, 0) })
+        val stage = label("Acerca tu tarjeta o móvil al lector", 34f, pal.text, bold = true, center = true)
+        stage.setPadding(0, dp(80), 0, dp(24))
         stageView = stage
         col.addView(stage)
-        val cancel = bigButton("Cancelar") {
+        val arrow = label("↓", 72f, pal.accent, bold = true, center = true)
+        col.addView(arrow)
+        arrowAnim = ValueAnimator.ofFloat(0f, dp(24).toFloat()).apply {
+            duration = 700
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { arrow.translationY = it.animatedValue as Float }
+            start()
+        }
+        val cancel = pill("Cancelar", pal.surface, pal.text, 26f)
+        cancel.setPadding(dp(56), dp(22), dp(56), dp(22))
+        cancel.setOnClickListener {
             runner?.cancelRequested?.set(true)
             stageView?.text = "Cancelando..."
-            cancelButton?.isEnabled = false
+            cancel.isEnabled = false
         }
         cancelButton = cancel
         col.addView(cancel, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(60)
         })
         content.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
-    private fun onStage(stage: SaleStage) {
+    private fun onStage(stage: SaleStage, i: Int, n: Int) {
         if (stage == SaleStage.DISPENSING) {
-            stageView?.text = "Pago aprobado.\nPreparando tu producto..."
+            stageView?.text = if (n > 1) "Pago aprobado\nPreparando producto $i de $n..." else "Pago aprobado\nPreparando tu producto..."
             cancelButton?.visibility = View.GONE
         }
     }
 
-    private fun finishSale(p: Product, out: SaleOutcome) {
-        val store = Machine.store
+    private fun finishOrder(out: OrderOutcome) {
         try {
-            store.recordSale(p, out.result)
+            for (l in out.lines) {
+                val code = catalog.product(l.line.productId)?.code ?: ""
+                Machine.store.recordLine(l.line.name, code, l.line.lane, l.line.price, l.result.name)
+            }
         } catch (e: Exception) {
             Machine.log.log("VENTA", "No se pudo guardar la venta: ${e.message}")
         }
-        if (out.result == SaleResult.OK) p.stock = maxOf(0, p.stock - 1)
-        if (out.laneLooksEmpty) {
-            p.stock = 0
-            Machine.log.log("VENTA", "Carril ${p.lane} marcado como AGOTADO (el motor giró y no cayó nada)")
+        arrowAnim?.cancel()
+        arrowAnim = null
+        if (catalog.fromServer) {
+            Machine.sync.recordOrder(out.lines) // tambien los intentos fallidos, para verlos en la web
+        } else {
+            // modo sin web: stock en el panel local
+            for (l in out.lines) {
+                val p = Machine.store.products.firstOrNull { it.lane == l.line.lane } ?: continue
+                if (l.result == SaleResult.OK) p.stock = maxOf(0, p.stock - 1)
+                if (l.laneEmpty) p.stock = 0
+            }
+            Machine.store.saveProducts()
         }
-        store.saveProducts()
+        if (out.result == SaleResult.OK || out.result == SaleResult.DISPENSE_FAILED) cart.clear()
         runner = null
         busy = false
-        showResult(out.result)
+        dirty = false
+        catalog = Machine.catalog()
+        showResult(out)
     }
 
-    private fun showResult(r: SaleResult) {
+    private fun showResult(out: OrderOutcome) {
         val noCharge = "No se ha realizado ningún cargo"
-        val (title, sub) = when (r) {
-            SaleResult.OK -> "Recoge tu producto" to "¡Gracias por tu compra!"
+        val refund = out.toRefund
+        val (title, sub) = when (out.result) {
+            SaleResult.OK -> if (refund.isEmpty()) {
+                (if (out.delivered > 1) "Recoge tus productos" else "Recoge tu producto") to "¡Gracias por tu compra!"
+            } else {
+                "Recoge tus productos" to
+                    "No pudimos entregar: ${refund.joinToString(", ") { it.line.name }}.\n" +
+                    "Te devolveremos ${euros(refund.sumOf { it.line.price })} a tu tarjeta en los próximos días."
+            }
             SaleResult.DENIED -> "Pago no aprobado" to noCharge
             SaleResult.PAY_TIMEOUT -> "Tiempo agotado" to noCharge
             SaleResult.CANCELLED -> "Compra cancelada" to noCharge
             SaleResult.UNAVAILABLE -> "Máquina no disponible" to noCharge
             SaleResult.DISPENSE_FAILED -> "No se pudo entregar" to
                 "No se te ha cobrado.\nSi ves una retención en tu banco,\ndesaparecerá sola en unos días."
+            SaleResult.REFUND_PENDING -> "Recoge tus productos" to "Te devolveremos lo que no se pudo entregar."
         }
+        val good = out.result == SaleResult.OK
         content.removeAllViews()
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.gravity = Gravity.CENTER
-        col.setPadding(dp(48), dp(48), dp(48), dp(48))
-        col.addView(label(title, 56f, if (r == SaleResult.OK) Colors.OK else Colors.ERR, bold = true, center = true))
-        col.addView(label(sub, 26f, Colors.FG, center = true).apply { setPadding(0, dp(24), 0, dp(48)) })
-        col.addView(bigButton("Volver") { showCatalog() },
-            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        col.setPadding(dp(56), dp(56), dp(56), dp(56))
+        val icon = label(if (good) "✓" else "!", 96f, Color.WHITE, bold = true, center = true)
+        icon.background = rounded(if (good) Color.parseColor("#34C759") else Color.parseColor("#FF3B30"), 90)
+        col.addView(icon, LinearLayout.LayoutParams(dp(180), dp(180)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        col.addView(label(title, 54f, pal.text, bold = true, center = true).apply { setPadding(0, dp(40), 0, 0) })
+        col.addView(label(sub, 26f, pal.muted, center = true).apply { setPadding(0, dp(20), 0, dp(56)) })
+        val back = pill("Volver", pal.button, pal.buttonText, 26f)
+        back.setPadding(dp(64), dp(22), dp(64), dp(22))
+        back.setOnClickListener { showStore() }
+        col.addView(back, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
         content.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        ui.postDelayed(backToCatalog, 8000)
+        root.setBackgroundColor(pal.background)
+        val back8 = Runnable { if (!busy && content.childCount > 0 && content.getChildAt(0) === col) showStore() }
+        ui.postDelayed(back8, if (refund.isEmpty()) 8000 else 15000)
     }
 
-    // ------------------------------------------------------------ admin
+    // ================================================================ anuncios
+    private fun showAds() {
+        val ads = catalog.ads.filter { a ->
+            a.url.isNotBlank() && (a.kind != "video" || Machine.sync.localMedia(a.url) != null)
+        }
+        if (ads.isEmpty()) return
+        stopMover()
+        val layer = FrameLayout(this)
+        layer.setBackgroundColor(Color.BLACK)
+        layer.isClickable = true
+        layer.setOnClickListener { hideAds() }
+        root.addView(layer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        adsLayer = layer
+        val hint = pill("Toca la pantalla para comprar", Color.argb(170, 0, 0, 0), Color.WHITE, 22f)
+        hint.setPadding(dp(30), dp(16), dp(30), dp(16))
+        layer.addView(hint, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(60) })
+        playAd(ads, layer, hint)
+    }
+
+    private fun playAd(ads: List<CAd>, layer: FrameLayout, hint: View) {
+        if (adsLayer !== layer) return
+        val ad = ads[adIndex % ads.size]
+        adIndex++
+        val next = Runnable { playAd(ads, layer, hint) }
+        val old = (0 until layer.childCount).map { layer.getChildAt(it) }.filter { it !== hint }
+        val view: View
+        if (ad.kind == "video") {
+            val file = Machine.sync.localMedia(ad.url)
+            val vv = VideoView(this)
+            vv.setVideoURI(Uri.fromFile(file))
+            vv.setOnPreparedListener { mp -> mp.setVolume(0f, 0f); vv.start() }
+            vv.setOnCompletionListener { ui.post(next) }
+            vv.setOnErrorListener { _, _, _ -> ui.postDelayed(next, 500); true }
+            vv.setOnClickListener { hideAds() }
+            view = FrameLayout(this).apply {
+                addView(vv, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
+                setOnClickListener { hideAds() }
+            }
+        } else {
+            val img = ImageView(this)
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            Images.load(img, ad.url, Machine.sync, 1920)
+            img.setOnClickListener { hideAds() }
+            view = img
+            ui.postDelayed(next, ad.durationS.coerceIn(3, 120) * 1000L)
+        }
+        view.alpha = 0f
+        layer.addView(view, layer.indexOfChild(hint), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        view.animate().alpha(1f).setDuration(600).withEndAction { old.forEach { layer.removeView(it) } }.start()
+    }
+
+    private fun hideAds() {
+        val layer = adsLayer ?: return
+        adsLayer = null
+        ui.removeCallbacksAndMessages(null)
+        (0 until layer.childCount).forEach { i -> (layer.getChildAt(i) as? ViewGroup)?.let { g -> (0 until g.childCount).forEach { (g.getChildAt(it) as? VideoView)?.stopPlayback() } } }
+        root.removeView(layer)
+        lastTouch = System.currentTimeMillis()
+        ui.post(idleCheck)
+        if (dirty) {
+            dirty = false
+            catalog = Machine.catalog()
+        }
+        showStore()
+    }
+
+    // ================================================================ utilidades
+    private fun pill(text: String, bg: Int, fg: Int, sp: Float): TextView = label(text, sp, fg, bold = true, center = true).apply {
+        background = rounded(bg, 40)
+        setPadding(dp(24), dp(12), dp(24), dp(12))
+        includeFontPadding = false
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private fun mix(a: Int, b: Int, t: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt()
+    )
+
+    // ================================================================ admin
     private fun onCornerTap() {
         if (busy) return
         val now = System.currentTimeMillis()
@@ -292,5 +909,10 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    companion object {
+        private val ALL: Int? = null
+        private const val OFFERS = -1
     }
 }

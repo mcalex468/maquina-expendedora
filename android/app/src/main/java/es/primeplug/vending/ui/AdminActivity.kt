@@ -21,7 +21,11 @@ import android.widget.TextView
 import android.widget.Toast
 import es.primeplug.vending.Machine
 import es.primeplug.vending.data.Product
+import es.primeplug.vending.protocol.Leds
 import es.primeplug.vending.protocol.Motor
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Administracion: estado, productos (rellenar, probar carril, editar), ajustes,
@@ -31,9 +35,11 @@ class AdminActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var col: LinearLayout
     private var status: TextView? = null
+    private var webStatus: TextView? = null
     private val tick = object : Runnable {
         override fun run() {
             status?.text = Machine.statusLine()
+            webStatus?.text = webStatusText()
             ui.postDelayed(this, 2000)
         }
     }
@@ -116,10 +122,90 @@ class AdminActivity : Activity() {
             button("Volver a la app del fabricante") { exitToManufacturer() }
         ))
 
-        col.addView(title("Productos y carriles"))
-        col.addView(text("Los productos con stock 0 salen como AGOTADO. Pulsa \"Rellenar\" al reponer."))
-        for (p in Machine.store.products.sortedBy { it.lane }) col.addView(productRow(p))
-        col.addView(button("+ Añadir producto") { editProduct(null) })
+        // ---- web
+        col.addView(title("Conexión con la web"))
+        val ws = text(webStatusText(), 18f)
+        webStatus = ws
+        col.addView(ws)
+        col.addView(row(
+            button("Sincronizar ahora") {
+                if (!Machine.sync.configured) toast("Primero pon la clave de la máquina") else {
+                    Machine.sync.requestSync()
+                    toast("Sincronizando...")
+                    ui.postDelayed({ render() }, 4000)
+                }
+            },
+            button("Configurar conexión") { editConnection() }
+        ))
+
+        // ---- luces
+        col.addView(title("Luces"))
+        col.addView(text("Puerto ${Machine.store.config.ledPort.ifBlank { "(desactivado)" }}  ·  " +
+            (if (Machine.sync.configured) "Ahora: ${Machine.leds.lastState}. Se cambian desde la web (Máquinas → Luces)."
+            else "Conecta la máquina a la web para controlarlas desde allí.")))
+        col.addView(row(
+            button("Apagar") { Machine.leds.sendNow(Leds.OFF, "apagar"); toast("Apagando luces") },
+            button("Encender") { Machine.leds.sendNow(Leds.on("arcoiris", 100), "encender arcoíris"); toast("Encendiendo luces") },
+            button("Aplicar lo de la web") { Machine.leds.refresh(force = true); toast("Aplicando la configuración de la web") }
+        ))
+
+        // ---- carriles
+        val cat = Machine.catalog()
+        if (cat.fromServer) {
+            col.addView(title("Carriles (de la web)"))
+            col.addView(text("Los productos, precios y stock se cambian en la web (Stock). Aquí puedes probar cada carril."))
+            for (l in cat.lanes.sortedBy { it.lane }) {
+                val box = LinearLayout(this)
+                box.orientation = LinearLayout.VERTICAL
+                box.setPadding(0, dp(12), 0, dp(12))
+                box.addView(TextView(this).apply {
+                    text = "Carril ${l.lane}  ·  ${l.product.name}  ·  ${euros(l.product.price)}  ·  stock ${l.stock}/${l.capacity}" +
+                        (if (l.product.adultOnly) "  +18" else "") + (if (!l.enabled) "  APAGADO" else "")
+                    textSize = 19f
+                    setTextColor(if (l.stock <= 0 || !l.enabled) Color.RED else Color.BLACK)
+                })
+                box.addView(row(button("Probar carril ${l.lane}") { testLane(l.lane) }))
+                col.addView(box)
+            }
+            if (cat.lanes.isEmpty()) col.addView(text("La web aún no tiene productos asignados a carriles."))
+        } else {
+            col.addView(title("Productos y carriles (modo sin web)"))
+            col.addView(text("Los productos con stock 0 salen como AGOTADO. Pulsa \"Rellenar\" al reponer."))
+            for (p in Machine.store.products.sortedBy { it.lane }) col.addView(productRow(p))
+            col.addView(button("+ Añadir producto") { editProduct(null) })
+        }
+    }
+
+    private fun webStatusText(): String {
+        val s = Machine.sync
+        if (!s.configured) return "Sin conectar: falta la clave de la máquina (está en la web, Máquinas → tu máquina)."
+        val f = SimpleDateFormat("dd/MM HH:mm", Locale.ROOT)
+        val last = if (s.lastSyncOk > 0) f.format(Date(s.lastSyncOk)) else "nunca"
+        val err = if (s.lastError.isNotBlank()) "\nÚltimo error: ${s.lastError}" else ""
+        return "Última sincronización: $last  ·  Ventas pendientes de subir: ${s.pendingCount()}$err"
+    }
+
+    private fun editConnection() {
+        val c = Machine.store.config
+        val form = LinearLayout(this)
+        form.orientation = LinearLayout.VERTICAL
+        form.setPadding(dp(24), dp(8), dp(24), dp(8))
+        val fUrl = field(form, "Dirección de la web", c.serverUrl, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        val fTok = field(form, "Clave de la máquina (Máquinas → Conexión de la app)", c.deviceToken, InputType.TYPE_CLASS_TEXT)
+        AlertDialog.Builder(this)
+            .setTitle("Conexión con la web")
+            .setView(form)
+            .setPositiveButton("Guardar y sincronizar") { _, _ ->
+                c.serverUrl = fUrl.text.toString().trim().trimEnd('/').ifEmpty { c.serverUrl }
+                c.deviceToken = fTok.text.toString().trim().replace(" ", "").replace("\n", "")
+                Machine.store.saveConfig()
+                Machine.log.log("ADMIN", "Conexión con la web guardada (${c.serverUrl})")
+                Machine.sync.requestSync()
+                toast("Guardado. Sincronizando...")
+                ui.postDelayed({ render() }, 4000)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun productRow(p: Product): View {
@@ -254,6 +340,7 @@ class AdminActivity : Activity() {
         val fMdb = field(form, "Puerto Nayax", c.mdbPort, txt)
         val fPay = field(form, "Segundos para pagar", c.payTimeoutS.toString(), num)
         val fPin = field(form, "PIN de administración", c.adminPin, num)
+        val fLed = field(form, "Puerto luces (vacío = no tocarlas)", c.ledPort, txt)
         val cDrop = CheckBox(this).apply {
             text = "Cobrar solo si el sensor confirma la caída (recomendado)"
             isChecked = c.requireDrop
@@ -272,6 +359,7 @@ class AdminActivity : Activity() {
                 val pin = fPin.text.toString().trim()
                 if (pin.length >= 4) c.adminPin = pin else toast("El PIN debe tener 4 cifras o más; no se ha cambiado")
                 c.requireDrop = cDrop.isChecked
+                c.ledPort = fLed.text.toString().trim()
                 Machine.store.saveConfig()
                 Machine.log.log("ADMIN", "Ajustes guardados")
                 Machine.restart()
