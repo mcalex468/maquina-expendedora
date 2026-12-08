@@ -1,0 +1,159 @@
+import { Pool, type PoolClient, type QueryResultRow } from "pg";
+
+const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __ppPool: Pool | undefined;
+  // eslint-disable-next-line no-var
+  var __ppSchema: Promise<void> | undefined;
+}
+
+function pool(): Pool {
+  if (!connectionString) {
+    throw new Error("Falta DATABASE_URL: conecta la base de datos Neon al proyecto en Vercel (Storage).");
+  }
+  if (!global.__ppPool) {
+    const local = /localhost|127\.0\.0\.1/.test(connectionString);
+    global.__ppPool = new Pool({
+      connectionString,
+      max: 5,
+      ssl: local ? undefined : { rejectUnauthorized: false },
+    });
+  }
+  return global.__ppPool;
+}
+
+export async function query<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []): Promise<T[]> {
+  await ensureSchema();
+  const r = await pool().query<T>(text, params);
+  return r.rows;
+}
+
+export async function one<T extends QueryResultRow = QueryResultRow>(text: string, params: unknown[] = []): Promise<T | null> {
+  const rows = await query<T>(text, params);
+  return rows[0] ?? null;
+}
+
+export async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+  await ensureSchema();
+  const c = await pool().connect();
+  try {
+    await c.query("BEGIN");
+    const r = await fn(c);
+    await c.query("COMMIT");
+    return r;
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
+/** Crea las tablas si no existen (idempotente). Se ejecuta una vez por arranque. */
+export function ensureSchema(): Promise<void> {
+  if (!global.__ppSchema) {
+    global.__ppSchema = pool()
+      .query(SCHEMA)
+      .then(() => undefined)
+      .catch((e) => {
+        global.__ppSchema = undefined;
+        throw e;
+      });
+  }
+  return global.__ppSchema;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS app_settings (
+  key text PRIMARY KEY,
+  value text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id serial PRIMARY KEY,
+  email text UNIQUE NOT NULL,
+  name text NOT NULL,
+  password_hash text NOT NULL,
+  role text NOT NULL DEFAULT 'reponedor',
+  permissions text[] NOT NULL DEFAULT '{}',
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id serial PRIMARY KEY,
+  code text NOT NULL DEFAULT '',
+  name text NOT NULL,
+  sort int NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id serial PRIMARY KEY,
+  code text NOT NULL DEFAULT '',
+  name text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  price numeric(10,2) NOT NULL,
+  cost numeric(10,2) NOT NULL DEFAULT 0,
+  vat numeric(5,2) NOT NULL DEFAULT 21,
+  category_id int REFERENCES categories(id) ON DELETE SET NULL,
+  image_url text NOT NULL DEFAULT '',
+  adult_only boolean NOT NULL DEFAULT false,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS machines (
+  id serial PRIMARY KEY,
+  name text NOT NULL,
+  code text NOT NULL DEFAULT '',
+  model text NOT NULL DEFAULT 'VM-M04',
+  location text NOT NULL DEFAULT '',
+  grid_rows int NOT NULL DEFAULT 5,
+  grid_cols int NOT NULL DEFAULT 10,
+  token text UNIQUE NOT NULL,
+  last_seen timestamptz,
+  status jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ui jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS lanes (
+  machine_id int NOT NULL REFERENCES machines(id) ON DELETE CASCADE,
+  lane int NOT NULL,
+  product_id int REFERENCES products(id) ON DELETE SET NULL,
+  capacity int NOT NULL DEFAULT 9,
+  stock int NOT NULL DEFAULT 0,
+  enabled boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (machine_id, lane)
+);
+
+CREATE TABLE IF NOT EXISTS sales (
+  id bigserial PRIMARY KEY,
+  machine_id int REFERENCES machines(id) ON DELETE SET NULL,
+  client_id text UNIQUE,
+  lane int,
+  product_id int REFERENCES products(id) ON DELETE SET NULL,
+  product_name text NOT NULL DEFAULT '',
+  price numeric(10,2) NOT NULL DEFAULT 0,
+  cost numeric(10,2) NOT NULL DEFAULT 0,
+  vat numeric(5,2) NOT NULL DEFAULT 21,
+  result text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sales_created_idx ON sales (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS restocks (
+  id bigserial PRIMARY KEY,
+  machine_id int REFERENCES machines(id) ON DELETE CASCADE,
+  user_id int REFERENCES users(id) ON DELETE SET NULL,
+  lane int NOT NULL,
+  before int NOT NULL,
+  after int NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+`;

@@ -7,7 +7,7 @@ Software propio para la máquina VM-M04, sin depender de la app del fabricante.
 | `android/` | App que corre **dentro de la máquina** (placa Android ZC-3568D): pantalla de venta, cobro con Nayax y dispensado |
 | `tools/` | Programas de Python para el portátil: `maquina_test.py` (pruebas) y `mvp_venta.py` (venta desde el portátil) |
 | `docs/` | `hardware.md`: puertos, protocolos y cómo acceder por ADB |
-| `web/` | (próximamente) panel de administración y reposición |
+| `web/` | Panel web (SaaS): inicio, stock de máquina, productos, categorías, pedidos, máquinas y usuarios. Next.js + Postgres (Neon) en Vercel |
 
 ## App Android
 
@@ -51,3 +51,17 @@ pip install pyserial
 python maquina_test.py
 ```
 Tests: `python tests/test_sim.py` y `python tests/test_reconnect.py`.
+
+## Panel web (`web/`)
+
+- Vercel: proyecto importado desde este repo con **Root Directory = `web`** y base de datos **Neon** conectada (variable `DATABASE_URL`).
+- Las tablas se crean solas en el primer arranque. La primera vez, la web pide crear la cuenta de administrador (`/setup`) y carga los productos, categorías y la máquina.
+- Fotos de productos: conectar un **Blob store** en Vercel (variable `BLOB_READ_WRITE_TOKEN`).
+- La máquina se conecta con `POST /api/device/sync` y la clave que aparece en **Máquinas → (máquina) → Conexión de la app**.
+
+Desarrollo local:
+```
+cd web
+npm install
+DATABASE_URL=postgres://usuario:clave@localhost:5432/primeplug npm run dev
+```

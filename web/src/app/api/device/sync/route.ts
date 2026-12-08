@@ -1,0 +1,142 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { one, query, tx } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Sincronizacion de la app de la maquina (cada ~30 s y tras cada venta).
+ *
+ * POST /api/device/sync   Authorization: Bearer <clave de la maquina>
+ * Envia:  { appVersion, status: { motor, nayax }, sales: [{ id, lane, price, result, laneEmpty, createdAt }] }
+ * Recibe: { machine, ui, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
+ *
+ * Las ventas se aplican ANTES de devolver el stock, asi la maquina nunca recibe un stock viejo.
+ * Cada venta lleva un id unico generado en la maquina: si se reenvia, no se cuenta dos veces.
+ */
+
+const RESULTS = new Set(["OK", "DENIED", "PAY_TIMEOUT", "CANCELLED", "DISPENSE_FAILED", "UNAVAILABLE"]);
+
+type SaleIn = { id?: string; lane?: number; price?: number; result?: string; laneEmpty?: boolean; createdAt?: string };
+
+export async function POST(req: NextRequest) {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) return NextResponse.json({ error: "Falta la clave de la máquina" }, { status: 401 });
+  const machine = await one<{ id: number; name: string; ui: Record<string, string> }>(
+    "SELECT id, name, ui FROM machines WHERE token = $1",
+    [token]
+  );
+  if (!machine) return NextResponse.json({ error: "Clave de máquina no válida" }, { status: 401 });
+
+  let body: { appVersion?: string; status?: { motor?: boolean; nayax?: boolean }; sales?: SaleIn[] } = {};
+  try {
+    body = await req.json();
+  } catch {
+    // cuerpo vacio: solo pide datos
+  }
+
+  const ack: string[] = [];
+  const sales = Array.isArray(body.sales) ? body.sales.slice(0, 200) : [];
+
+  await tx(async (c) => {
+    for (const s of sales) {
+      if (!s?.id || typeof s.id !== "string" || !RESULTS.has(String(s.result))) continue;
+      const lane = Number(s.lane) || null;
+      const created = s.createdAt && !Number.isNaN(Date.parse(s.createdAt)) ? new Date(s.createdAt) : new Date();
+      const info = lane
+        ? (
+            await c.query(
+              `SELECT p.id, p.name, p.cost, p.vat FROM lanes l JOIN products p ON p.id = l.product_id
+                WHERE l.machine_id = $1 AND l.lane = $2`,
+              [machine.id, lane]
+            )
+          ).rows[0]
+        : undefined;
+      const ins = await c.query(
+        `INSERT INTO sales (machine_id, client_id, lane, product_id, product_name, price, cost, vat, result, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (client_id) DO NOTHING RETURNING id`,
+        [
+          machine.id,
+          s.id.slice(0, 80),
+          lane,
+          info?.id ?? null,
+          info?.name ?? "",
+          Number(s.price) || 0,
+          info?.cost ?? 0,
+          info?.vat ?? 21,
+          s.result,
+          created,
+        ]
+      );
+      ack.push(s.id);
+      if (ins.rowCount && lane) {
+        if (s.result === "OK") {
+          await c.query(
+            "UPDATE lanes SET stock = greatest(stock - 1, 0), updated_at = now() WHERE machine_id = $1 AND lane = $2",
+            [machine.id, lane]
+          );
+        }
+        if (s.laneEmpty) {
+          await c.query("UPDATE lanes SET stock = 0, updated_at = now() WHERE machine_id = $1 AND lane = $2", [machine.id, lane]);
+        }
+      }
+    }
+    await c.query("UPDATE machines SET last_seen = now(), status = $2 WHERE id = $1", [
+      machine.id,
+      JSON.stringify({
+        motor: !!body.status?.motor,
+        nayax: !!body.status?.nayax,
+        appVersion: String(body.appVersion ?? "").slice(0, 20),
+      }),
+    ]);
+  });
+
+  const [lanes, categories] = await Promise.all([
+    query<{
+      lane: number;
+      enabled: boolean;
+      capacity: number;
+      stock: number;
+      id: number;
+      code: string;
+      name: string;
+      description: string;
+      price: string;
+      adult_only: boolean;
+      image_url: string;
+      category_id: number | null;
+    }>(
+      `SELECT l.lane, l.enabled, l.capacity, l.stock,
+              p.id, p.code, p.name, p.description, p.price::text, p.adult_only, p.image_url, p.category_id
+         FROM lanes l JOIN products p ON p.id = l.product_id
+        WHERE l.machine_id = $1 AND p.active
+        ORDER BY l.lane`,
+      [machine.id]
+    ),
+    query<{ id: number; name: string; sort: number }>("SELECT id, name, sort FROM categories ORDER BY sort, name"),
+  ]);
+
+  return NextResponse.json({
+    machine: { id: machine.id, name: machine.name },
+    ui: machine.ui ?? {},
+    categories,
+    lanes: lanes.map((l) => ({
+      lane: l.lane,
+      enabled: l.enabled,
+      capacity: l.capacity,
+      stock: l.stock,
+      product: {
+        id: l.id,
+        code: l.code,
+        name: l.name,
+        description: l.description,
+        price: Number(l.price),
+        adultOnly: l.adult_only,
+        imageUrl: l.image_url,
+        categoryId: l.category_id,
+      },
+    })),
+    ackSales: ack,
+    serverTime: new Date().toISOString(),
+  });
+}

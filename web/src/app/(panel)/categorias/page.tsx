@@ -1,0 +1,70 @@
+import { revalidatePath } from "next/cache";
+import { requireSection } from "@/lib/auth";
+import { query } from "@/lib/db";
+import { PageHeader } from "@/components/ui";
+import { ConfirmButton } from "@/components/ConfirmButton";
+
+async function save(form: FormData) {
+  "use server";
+  await requireSection("categorias");
+  const id = Number(form.get("id") || 0);
+  const name = String(form.get("name") ?? "").trim();
+  const code = String(form.get("code") ?? "").trim();
+  const sort = Number(form.get("sort") || 0);
+  if (!name) return;
+  if (id) await query("UPDATE categories SET name=$1, code=$2, sort=$3 WHERE id=$4", [name, code, sort, id]);
+  else await query("INSERT INTO categories (name, code, sort) VALUES ($1,$2,$3)", [name, code, sort]);
+  revalidatePath("/categorias");
+}
+
+async function remove(form: FormData) {
+  "use server";
+  await requireSection("categorias");
+  await query("DELETE FROM categories WHERE id = $1", [Number(form.get("id"))]);
+  revalidatePath("/categorias");
+}
+
+export default async function CategoriasPage() {
+  await requireSection("categorias");
+  const cats = await query<{ id: number; code: string; name: string; sort: number; n: number }>(
+    `SELECT c.id, c.code, c.name, c.sort, count(p.id)::int AS n
+       FROM categories c LEFT JOIN products p ON p.category_id = c.id
+      GROUP BY c.id ORDER BY c.sort, c.name`
+  );
+  return (
+    <>
+      <PageHeader title="Categorías" subtitle="En la máquina aparecerán como pestañas para filtrar productos. El orden más bajo sale primero." />
+      <div className="card max-w-3xl">
+        <div className="space-y-2">
+          {cats.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-2">
+              <form action={save} className="flex flex-1 flex-wrap items-center gap-2">
+                <input type="hidden" name="id" value={c.id} />
+                <input name="sort" type="number" defaultValue={c.sort} className="input w-20" title="Orden" />
+                <input name="code" defaultValue={c.code} className="input w-24" placeholder="Código" />
+                <input name="name" defaultValue={c.name} className="input min-w-40 flex-1" />
+                <span className="w-24 text-xs text-slate-500">{c.n} productos</span>
+                <button className="btn-secondary px-3 py-1.5">Guardar</button>
+              </form>
+              <form action={remove}>
+                <input type="hidden" name="id" value={c.id} />
+                <ConfirmButton
+                  className="btn-secondary px-3 py-1.5 text-red-600"
+                  message={`¿Borrar la categoría "${c.name}"? Sus productos quedarán sin categoría.`}
+                >
+                  Borrar
+                </ConfirmButton>
+              </form>
+            </div>
+          ))}
+        </div>
+        <form action={save} className="mt-5 flex flex-wrap items-center gap-2">
+          <input name="sort" type="number" defaultValue={cats.length} className="input w-20" title="Orden" />
+          <input name="code" className="input w-24" placeholder="Código" />
+          <input name="name" required className="input min-w-40 flex-1" placeholder="Nueva categoría" />
+          <button className="btn-primary">+ Añadir</button>
+        </form>
+      </div>
+    </>
+  );
+}

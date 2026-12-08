@@ -1,0 +1,74 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireSection } from "@/lib/auth";
+import { query, tx } from "@/lib/db";
+import { createLanes, newToken } from "@/lib/seed";
+
+const grid = (v: FormDataEntryValue | null, def: number) => Math.min(10, Math.max(1, Number(v) || def));
+
+export async function createMachine(form: FormData) {
+  await requireSection("maquinas");
+  const name = String(form.get("name") ?? "").trim() || "Nueva máquina";
+  const rows = grid(form.get("grid_rows"), 5);
+  const cols = grid(form.get("grid_cols"), 10);
+  const id = await tx(async (c) => {
+    const r = await c.query(
+      "INSERT INTO machines (name, code, location, grid_rows, grid_cols, token) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+      [name, String(form.get("code") ?? "").trim(), String(form.get("location") ?? "").trim(), rows, cols, newToken()]
+    );
+    await createLanes(c, r.rows[0].id, rows, cols);
+    return r.rows[0].id as number;
+  });
+  revalidatePath("/maquinas");
+  redirect(`/maquinas/${id}`);
+}
+
+export async function updateMachine(form: FormData) {
+  await requireSection("maquinas");
+  const id = Number(form.get("id"));
+  const rows = grid(form.get("grid_rows"), 5);
+  const cols = grid(form.get("grid_cols"), 10);
+  const ui = {
+    welcome: String(form.get("welcome") ?? "").trim(),
+    footer: String(form.get("footer") ?? "").trim(),
+    instagram: String(form.get("instagram") ?? "").trim(),
+    website: String(form.get("website") ?? "").trim(),
+    reviews: String(form.get("reviews") ?? "").trim(),
+  };
+  await tx(async (c) => {
+    await c.query(
+      "UPDATE machines SET name=$1, code=$2, location=$3, grid_rows=$4, grid_cols=$5, ui = ui || $6::jsonb WHERE id=$7",
+      [
+        String(form.get("name") ?? "").trim() || "Máquina",
+        String(form.get("code") ?? "").trim(),
+        String(form.get("location") ?? "").trim(),
+        rows,
+        cols,
+        JSON.stringify(ui),
+        id,
+      ]
+    );
+    await createLanes(c, id, rows, cols); // anade los carriles nuevos si se amplia la cuadricula
+  });
+  revalidatePath(`/maquinas/${id}`);
+  revalidatePath("/maquinas");
+  revalidatePath("/stock");
+  redirect(`/maquinas/${id}?ok=1`);
+}
+
+export async function regenerateToken(form: FormData) {
+  await requireSection("maquinas");
+  const id = Number(form.get("id"));
+  await query("UPDATE machines SET token = $1 WHERE id = $2", [newToken(), id]);
+  revalidatePath(`/maquinas/${id}`);
+  redirect(`/maquinas/${id}?ok=1`);
+}
+
+export async function deleteMachine(form: FormData) {
+  await requireSection("maquinas");
+  await query("DELETE FROM machines WHERE id = $1", [Number(form.get("id"))]);
+  revalidatePath("/maquinas");
+  redirect("/maquinas");
+}
