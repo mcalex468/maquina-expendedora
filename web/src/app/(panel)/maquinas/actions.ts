@@ -30,23 +30,15 @@ export async function updateMachine(form: FormData) {
   const id = Number(form.get("id"));
   const rows = grid(form.get("grid_rows"), 5);
   const cols = grid(form.get("grid_cols"), 3);
-  const ui = {
-    welcome: String(form.get("welcome") ?? "").trim(),
-    footer: String(form.get("footer") ?? "").trim(),
-    instagram: String(form.get("instagram") ?? "").trim(),
-    website: String(form.get("website") ?? "").trim(),
-    reviews: String(form.get("reviews") ?? "").trim(),
-  };
   await tx(async (c) => {
     await c.query(
-      "UPDATE machines SET name=$1, code=$2, location=$3, grid_rows=$4, grid_cols=$5, ui = ui || $6::jsonb WHERE id=$7",
+      "UPDATE machines SET name=$1, code=$2, location=$3, grid_rows=$4, grid_cols=$5 WHERE id=$6",
       [
         String(form.get("name") ?? "").trim() || "Máquina",
         String(form.get("code") ?? "").trim(),
         String(form.get("location") ?? "").trim(),
         rows,
         cols,
-        JSON.stringify(ui),
         id,
       ]
     );

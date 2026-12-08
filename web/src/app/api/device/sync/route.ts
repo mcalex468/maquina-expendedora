@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { one, query, tx } from "@/lib/db";
+import { readVisual, themeByKey } from "@/lib/themes";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
  *
  * POST /api/device/sync   Authorization: Bearer <clave de la maquina>
  * Envia:  { appVersion, status: { motor, nayax }, sales: [{ id, lane, price, result, laneEmpty, createdAt }] }
- * Recibe: { machine, ui, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
+ * Recibe: { machine, visual, themes: { day, night }, ads, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
  *
  * Las ventas se aplican ANTES de devolver el stock, asi la maquina nunca recibe un stock viejo.
  * Cada venta lleva un id unico generado en la maquina: si se reenvia, no se cuenta dos veces.
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
     ]);
   });
 
-  const [lanes, categories] = await Promise.all([
+  const [lanes, categories, ads] = await Promise.all([
     query<{
       lane: number;
       enabled: boolean;
@@ -114,11 +115,17 @@ export async function POST(req: NextRequest) {
       [machine.id]
     ),
     query<{ id: number; name: string; sort: number }>("SELECT id, name, sort FROM categories ORDER BY sort, name"),
+    query<{ id: number; kind: string; url: string; duration_s: number }>(
+      "SELECT id, kind, url, duration_s FROM ads WHERE active ORDER BY sort, id"
+    ),
   ]);
+  const visual = readVisual(machine.ui);
 
   return NextResponse.json({
     machine: { id: machine.id, name: machine.name },
-    ui: machine.ui ?? {},
+    visual,
+    themes: { day: themeByKey(visual.theme), night: themeByKey(visual.nightTheme) },
+    ads: ads.map((a) => ({ id: a.id, kind: a.kind, url: a.url, durationS: a.duration_s })),
     categories,
     lanes: lanes.map((l) => ({
       lane: l.lane,

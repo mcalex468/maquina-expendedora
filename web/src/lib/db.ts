@@ -159,6 +159,17 @@ BEGIN
   END IF;
 END $$;
 
+CREATE TABLE IF NOT EXISTS ads (
+  id serial PRIMARY KEY,
+  kind text NOT NULL DEFAULT 'image',
+  url text NOT NULL,
+  title text NOT NULL DEFAULT '',
+  duration_s int NOT NULL DEFAULT 8,
+  sort int NOT NULL DEFAULT 0,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS restocks (
   id bigserial PRIMARY KEY,
   machine_id int REFERENCES machines(id) ON DELETE CASCADE,

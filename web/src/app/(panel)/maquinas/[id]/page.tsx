@@ -20,7 +20,6 @@ export default async function MaquinaPage({
   const m = (await machines()).find((x) => String(x.id) === id);
   if (!m) notFound();
   const online = isOnline(m.last_seen);
-  const ui = m.ui ?? {};
 
   return (
     <>
@@ -40,6 +39,13 @@ export default async function MaquinaPage({
       />
       {ok && <Notice tone="ok">Cambios guardados.</Notice>}
 
+      <Notice>
+        El logo, el estilo, los textos y los enlaces de la pantalla se cambian en{" "}
+        <Link href="/app-visual" className="font-medium underline">
+          App visual
+        </Link>
+        .
+      </Notice>
       <form action={updateMachine} className="card max-w-3xl space-y-5 p-8">
         <input type="hidden" name="id" value={m.id} />
         <h2 className="text-[17px] font-semibold">Datos de la máquina</h2>
@@ -66,29 +72,6 @@ export default async function MaquinaPage({
           </div>
         </div>
 
-        <h2 className="pt-3 text-[17px] font-semibold">Textos de la pantalla</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="label">Mensaje de bienvenida</label>
-            <input name="welcome" defaultValue={ui.welcome} className="input" placeholder="Bienvenido a PRIMEPLUG" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="label">Pie de pantalla</label>
-            <input name="footer" defaultValue={ui.footer} className="input" placeholder="Pago con tarjeta y móvil · Vapers solo +18" />
-          </div>
-          <div>
-            <label className="label">Instagram</label>
-            <input name="instagram" defaultValue={ui.instagram} className="input" placeholder="@primeplugoficial" />
-          </div>
-          <div>
-            <label className="label">Web oficial</label>
-            <input name="website" defaultValue={ui.website} className="input" placeholder="https://..." />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="label">Enlace para dejar reseña</label>
-            <input name="reviews" defaultValue={ui.reviews} className="input" placeholder="https://g.page/r/..." />
-          </div>
-        </div>
         <button className="btn-primary">Guardar</button>
       </form>
 
