@@ -1,0 +1,84 @@
+package es.primeplug.vending
+
+import android.app.Application
+import android.content.Context
+import es.primeplug.vending.data.FileLogger
+import es.primeplug.vending.data.Store
+import es.primeplug.vending.hw.DevicePortOpener
+import es.primeplug.vending.hw.MdbLink
+import es.primeplug.vending.hw.MotorLink
+import java.io.File
+
+class VendingApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Machine.init(this)
+    }
+}
+
+/** Estado global de la maquina: datos guardados, registro y enlaces con motores y Nayax. */
+object Machine {
+    /** App del fabricante, para volver a ella desde la pantalla de admin. */
+    const val MANUFACTURER_PACKAGE = "com.csm.vending"
+
+    lateinit var log: FileLogger
+        private set
+    lateinit var store: Store
+        private set
+    var motor: MotorLink? = null
+        private set
+    var mdb: MdbLink? = null
+        private set
+    lateinit var dataDir: File
+        private set
+    private var initialized = false
+
+    @Synchronized
+    fun init(ctx: Context) {
+        if (initialized) return
+        dataDir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        log = FileLogger(File(dataDir, "logs"))
+        store = Store(dataDir)
+        initialized = true
+        log.log("APP", "Aplicacion iniciada. Datos en ${dataDir.absolutePath}")
+    }
+
+    /** Abre los puertos. Antes hay que cerrar la app del fabricante (Software Close). */
+    @Synchronized
+    fun start() {
+        if (motor != null) return
+        val c = store.config
+        motor = MotorLink(DevicePortOpener(c.motorPort, c.baud), log).also { it.start() }
+        mdb = MdbLink(DevicePortOpener(c.mdbPort, c.baud), log).also { it.start() }
+        log.log("APP", "Abriendo motores en ${c.motorPort} y Nayax en ${c.mdbPort}")
+    }
+
+    @Synchronized
+    fun stop() {
+        motor?.close()
+        mdb?.close()
+        motor = null
+        mdb = null
+        if (initialized) log.log("APP", "Puertos cerrados")
+    }
+
+    fun restart() {
+        stop()
+        start()
+    }
+
+    fun motorAlive(): Boolean = motor?.alive() == true
+    fun nayaxConnected(): Boolean = mdb?.connected == true
+    fun ready(): Boolean = motorAlive() && nayaxConnected()
+
+    fun statusLine(): String {
+        val m = when {
+            motor == null -> "cerrado"
+            motorAlive() -> "OK"
+            motor?.connected == true -> "sin senal de la placa"
+            else -> "desconectado"
+        }
+        val n = if (nayaxConnected()) "OK" else "desconectado"
+        return "Motores: $m  ·  Nayax: $n"
+    }
+}
