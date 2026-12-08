@@ -207,4 +207,7 @@ CREATE INDEX IF NOT EXISTS sales_order_idx ON sales (order_ref);
 
 -- Ocultar productos automaticamente ciertos dias (0 = domingo ... 6 = sabado)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS hidden_days int[] NOT NULL DEFAULT '{}';
+
+-- Tira LED de la maquina (encendido, efecto, brillo y horario)
+ALTER TABLE machines ADD COLUMN IF NOT EXISTS lights jsonb NOT NULL DEFAULT '{}'::jsonb;
 `;

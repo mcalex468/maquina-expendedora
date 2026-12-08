@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireSection } from "@/lib/auth";
 import { query, tx } from "@/lib/db";
 import { createLanes, newToken } from "@/lib/seed";
+import { readLights } from "@/lib/lights";
 
 const grid = (v: FormDataEntryValue | null, def: number) => Math.min(10, Math.max(1, Number(v) || def));
 
@@ -68,4 +69,21 @@ export async function deleteMachine(form: FormData) {
   await query("DELETE FROM machines WHERE id = $1", [Number(form.get("id"))]);
   revalidatePath("/maquinas");
   redirect("/maquinas");
+}
+
+export async function saveLights(form: FormData) {
+  await requireSection("maquinas");
+  const id = Number(form.get("id"));
+  const lights = readLights({
+    on: form.get("on") === "on",
+    mode: String(form.get("mode") ?? ""),
+    brightness: Number(form.get("brightness")),
+    schedule: form.get("schedule") === "on",
+    offFrom: String(form.get("offFrom") ?? ""),
+    offTo: String(form.get("offTo") ?? ""),
+  });
+  lights.updatedAt = new Date().toISOString();
+  await query("UPDATE machines SET lights = $1 WHERE id = $2", [JSON.stringify(lights), id]);
+  revalidatePath(`/maquinas/${id}`);
+  redirect(`/maquinas/${id}?ok=luces#luces`);
 }

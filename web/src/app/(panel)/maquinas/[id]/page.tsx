@@ -5,7 +5,9 @@ import { machines } from "@/lib/data";
 import { fecha, isOnline } from "@/lib/format";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/ConfirmButton";
-import { deleteMachine, regenerateToken, updateMachine } from "../actions";
+import { deleteMachine, regenerateToken, saveLights, updateMachine } from "../actions";
+import { LightsForm } from "@/components/LightsForm";
+import { readLights } from "@/lib/lights";
 
 export default async function MaquinaPage({
   params,
@@ -37,7 +39,11 @@ export default async function MaquinaPage({
           </div>
         }
       />
-      {ok && <Notice tone="ok">Cambios guardados.</Notice>}
+      {ok && (
+        <Notice tone="ok">
+          {ok === "luces" ? "Luces guardadas. La máquina las aplicará en su próxima conexión." : "Cambios guardados."}
+        </Notice>
+      )}
 
       <Notice>
         El logo, el estilo, los textos y los enlaces de la pantalla se cambian en{" "}
@@ -74,6 +80,10 @@ export default async function MaquinaPage({
 
         <button className="btn-primary">Guardar</button>
       </form>
+
+      <div className="mt-6">
+        <LightsForm id={m.id} initial={readLights(m.lights)} action={saveLights} />
+      </div>
 
       <div className="card mt-6 max-w-3xl p-8">
         <h2 className="text-[17px] font-semibold">Conexión de la app de la máquina</h2>

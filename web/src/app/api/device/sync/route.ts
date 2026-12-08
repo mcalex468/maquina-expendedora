@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { one, query, tx } from "@/lib/db";
 import { readVisual, themeByKey } from "@/lib/themes";
+import { readLights } from "@/lib/lights";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  * Envia:  { appVersion, status: { motor, nayax }, sales: [{ id, lane, price, result, laneEmpty, createdAt, orderRef?, offerId? }] }
  *         Un pago con varios productos (cesta u oferta) llega como varias lineas con el mismo orderRef.
  *         REFUND_PENDING = linea cobrada que no cayo (hay que devolverla desde el portal de Nayax).
- * Recibe: { machine, visual, themes: { day, night }, ads, offers, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
+ * Recibe: { machine, visual, lights, themes: { day, night }, ads, offers, categories, lanes: [{ lane, enabled, capacity, stock, product }], ackSales, serverTime }
  *
  * Las ventas se aplican ANTES de devolver el stock, asi la maquina nunca recibe un stock viejo.
  * Cada venta lleva un id unico generado en la maquina: si se reenvia, no se cuenta dos veces.
@@ -33,8 +34,8 @@ type SaleIn = {
 export async function POST(req: NextRequest) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return NextResponse.json({ error: "Falta la clave de la máquina" }, { status: 401 });
-  const machine = await one<{ id: number; name: string; ui: Record<string, string> }>(
-    "SELECT id, name, ui FROM machines WHERE token = $1",
+  const machine = await one<{ id: number; name: string; ui: Record<string, string>; lights: Record<string, unknown> }>(
+    "SELECT id, name, ui, lights FROM machines WHERE token = $1",
     [token]
   );
   if (!machine) return NextResponse.json({ error: "Clave de máquina no válida" }, { status: 401 });
@@ -150,6 +151,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({
     machine: { id: machine.id, name: machine.name },
     visual,
+    lights: readLights(machine.lights),
     themes: { day: themeByKey(visual.theme), night: themeByKey(visual.nightTheme) },
     ads: ads.map((a) => ({ id: a.id, kind: a.kind, url: a.url, durationS: a.duration_s })),
     offers: offers.map((o) => ({

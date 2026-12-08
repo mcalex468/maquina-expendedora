@@ -13,6 +13,7 @@ export type Machine = {
   last_seen: string | null;
   status: { motor?: boolean; nayax?: boolean; appVersion?: string };
   ui: Record<string, string>;
+  lights: Record<string, unknown>;
 };
 
 export type Category = { id: number; code: string; name: string; sort: number };
