@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import type { Lane } from "@/lib/data";
-import { euros } from "@/lib/format";
+import { euros, todayMadrid } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { fillLanes, saveLane } from "./actions";
 
@@ -150,6 +150,11 @@ export function StockGrid({
                         )}
                       </div>
                       <div className="line-clamp-2 text-[13px] font-medium leading-tight">{l.product_name}</div>
+                      {(l.product_active === false || (l.hidden_days ?? []).includes(todayMadrid())) && (
+                        <span className="mt-1 w-fit rounded-full bg-sys-orange/15 px-2 py-0.5 text-[11px] font-medium text-[#b35f00]">
+                          {l.product_active === false ? "Oculto en la máquina" : "Oculto hoy"}
+                        </span>
+                      )}
                       <div className="mt-auto pt-2">
                         <div className="flex items-baseline justify-between">
                           <span className={`text-[17px] font-semibold ${st.text}`}>

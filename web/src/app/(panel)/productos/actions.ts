@@ -46,17 +46,18 @@ export async function saveProduct(form: FormData) {
       image,
       form.get("adult_only") === "on",
       form.get("active") === "on",
+      [0, 1, 2, 3, 4, 5, 6].filter((d) => form.get(`day_${d}`) === "on"),
     ];
     if (id) {
       await query(
         `UPDATE products SET code=$1, name=$2, description=$3, price=$4, cost=$5, vat=$6, category_id=$7,
-                image_url=$8, adult_only=$9, active=$10, updated_at=now() WHERE id=$11`,
+                image_url=$8, adult_only=$9, active=$10, hidden_days=$11, updated_at=now() WHERE id=$12`,
         [...values, id]
       );
     } else {
       await query(
-        `INSERT INTO products (code, name, description, price, cost, vat, category_id, image_url, adult_only, active)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        `INSERT INTO products (code, name, description, price, cost, vat, category_id, image_url, adult_only, active, hidden_days)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         values
       );
     }
@@ -72,6 +73,23 @@ export async function deleteProduct(form: FormData) {
   await requireSection("productos");
   const id = Number(form.get("id"));
   await query("DELETE FROM products WHERE id = $1", [id]);
+  revalidatePath("/productos");
+  revalidatePath("/stock");
+  redirect("/productos?ok=1");
+}
+
+/** Mostrar u ocultar un producto con un toque. */
+export async function toggleProduct(form: FormData) {
+  await requireSection("productos");
+  await query("UPDATE products SET active = NOT active, updated_at = now() WHERE id = $1", [Number(form.get("id"))]);
+  revalidatePath("/productos");
+  revalidatePath("/stock");
+}
+
+/** Ocultar o mostrar de golpe todos los productos +18 (vapers, etc.). */
+export async function setAdultVisible(form: FormData) {
+  await requireSection("productos");
+  await query("UPDATE products SET active = $1, updated_at = now() WHERE adult_only", [form.get("show") === "1"]);
   revalidatePath("/productos");
   revalidatePath("/stock");
   redirect("/productos?ok=1");

@@ -125,9 +125,10 @@ export async function POST(req: NextRequest) {
       adult_only: boolean;
       image_url: string;
       category_id: number | null;
+      hidden_days: number[];
     }>(
       `SELECT l.lane, l.enabled, l.capacity, l.stock,
-              p.id, p.code, p.name, p.description, p.price::text, p.adult_only, p.image_url, p.category_id
+              p.id, p.code, p.name, p.description, p.price::text, p.adult_only, p.image_url, p.category_id, p.hidden_days
          FROM lanes l JOIN products p ON p.id = l.product_id
         WHERE l.machine_id = $1 AND p.active
         ORDER BY l.lane`,
@@ -175,6 +176,7 @@ export async function POST(req: NextRequest) {
         adultOnly: l.adult_only,
         imageUrl: l.image_url,
         categoryId: l.category_id,
+        hiddenDays: l.hidden_days, // 0 = domingo; la maquina lo comprueba con su reloj
       },
     })),
     ackSales: ack,

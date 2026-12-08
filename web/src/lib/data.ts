@@ -30,6 +30,7 @@ export type Product = {
   image_url: string;
   adult_only: boolean;
   active: boolean;
+  hidden_days: number[];
 };
 
 export type Lane = {
@@ -41,6 +42,8 @@ export type Lane = {
   product_name: string | null;
   image_url: string | null;
   price: number | null;
+  product_active: boolean | null;
+  hidden_days: number[] | null;
 };
 
 export const machines = () => query<Machine>("SELECT * FROM machines ORDER BY id");
@@ -60,7 +63,7 @@ export async function products(onlyActive = false): Promise<Product[]> {
 export async function lanes(machineId: number): Promise<Lane[]> {
   const rows = await query<Lane>(
     `SELECT l.lane, l.product_id, l.capacity, l.stock, l.enabled,
-            p.name AS product_name, p.image_url, p.price
+            p.name AS product_name, p.image_url, p.price, p.active AS product_active, p.hidden_days
        FROM lanes l LEFT JOIN products p ON p.id = l.product_id
       WHERE l.machine_id = $1
       ORDER BY l.lane`,

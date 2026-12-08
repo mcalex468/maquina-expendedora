@@ -29,4 +29,18 @@ export const RESULTS: Record<string, { label: string; tone: "green" | "orange" |
 export const isOnline = (lastSeen: Date | string | null) =>
   !!lastSeen && Date.now() - new Date(lastSeen).getTime() < 3 * 60 * 1000;
 
+export const DAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+/** Orden de lunes a domingo para mostrar. */
+export const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+/** Dia de la semana en Madrid (0 = domingo). */
+export const todayMadrid = () =>
+  ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(
+    new Date().toLocaleDateString("en-US", { timeZone: "Europe/Madrid", weekday: "short" })
+  );
+
+/** ¿Se ve hoy en la maquina? */
+export const visibleToday = (p: { active: boolean; hidden_days?: number[] | null }) =>
+  p.active && !(p.hidden_days ?? []).includes(todayMadrid());
+
 export const laneLabel = (row: number, col: number) => row * 100 + col;

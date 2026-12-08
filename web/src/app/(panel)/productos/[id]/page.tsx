@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireSection } from "@/lib/auth";
 import { categories, products } from "@/lib/data";
 import { Notice, PageHeader } from "@/components/ui";
+import { DAYS, WEEK } from "@/lib/format";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Icon } from "@/components/Icon";
 import { deleteProduct, saveProduct } from "../actions";
@@ -112,6 +113,21 @@ export default async function ProductoPage({
             <input type="checkbox" name="active" defaultChecked={p?.active ?? true} className="h-4 w-4" />
             Visible en la máquina
           </label>
+        </div>
+
+        <div>
+          <div className="label">Ocultar automáticamente estos días</div>
+          <div className="flex flex-wrap gap-2">
+            {WEEK.map((d) => (
+              <label key={d} className="cursor-pointer">
+                <input type="checkbox" name={`day_${d}`} defaultChecked={p?.hidden_days.includes(d)} className="peer sr-only" />
+                <span className="inline-block rounded-full bg-black/[0.05] px-3.5 py-1.5 text-[13px] font-medium text-ink-3 transition peer-checked:bg-ink peer-checked:text-white">
+                  {DAYS[d].slice(0, 3)}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[12px] text-ink-4">Esos días no aparece en la máquina (hora de Madrid). Útil, por ejemplo, para quitar los +18 los viernes.</p>
         </div>
 
         <div className="flex gap-2 pt-2">

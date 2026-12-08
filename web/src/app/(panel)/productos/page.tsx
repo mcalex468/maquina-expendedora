@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireSection } from "@/lib/auth";
 import { products } from "@/lib/data";
 import { query } from "@/lib/db";
-import { euros } from "@/lib/format";
+import { DAYS, euros, visibleToday, WEEK } from "@/lib/format";
+import { setAdultVisible, toggleProduct } from "./actions";
 import { Badge, Empty, Notice, PageHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 
@@ -32,10 +33,25 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
         }
       />
       {ok && <Notice tone="ok">Cambios guardados.</Notice>}
-      <form className="relative mb-6 max-w-sm">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+      <form className="relative max-w-sm flex-1">
         <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-4" />
         <input name="q" defaultValue={q} placeholder="Buscar" className="input pl-10" />
       </form>
+        {all.some((p) => p.adult_only) && (
+          <div className="flex items-center gap-2 rounded-full bg-white p-1 shadow-soft">
+            <span className="pl-3 text-[13px] text-ink-3">Productos +18</span>
+            <form action={setAdultVisible}>
+              <input type="hidden" name="show" value="0" />
+              <button className="btn-secondary px-4 py-1.5">Ocultar todos</button>
+            </form>
+            <form action={setAdultVisible}>
+              <input type="hidden" name="show" value="1" />
+              <button className="btn-secondary px-4 py-1.5">Mostrar todos</button>
+            </form>
+          </div>
+        )}
+      </div>
 
       {list.length === 0 ? (
         <Empty>No hay productos.</Empty>
@@ -45,7 +61,8 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
             const s = st.get(p.id);
             const margin = p.price > 0 && p.cost > 0 ? Math.round(((p.price - p.cost) / p.price) * 100) : null;
             return (
-              <Link key={p.id} href={`/productos/${p.id}`} className="card flex gap-4 p-4 transition duration-300 hover:-translate-y-0.5 hover:shadow-lift">
+              <div key={p.id} className={`card relative p-0 transition duration-300 hover:-translate-y-0.5 hover:shadow-lift ${visibleToday(p) ? "" : "opacity-60"}`}>
+              <Link href={`/productos/${p.id}`} className="flex gap-4 p-4 pr-16">
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-canvas">
                   {p.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -56,7 +73,11 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1">
-                    {!p.active && <Badge>Oculto</Badge>}
+                    {!p.active && <Badge tone="orange">Oculto</Badge>}
+                    {p.active && !visibleToday(p) && <Badge tone="orange">Oculto hoy</Badge>}
+                    {p.hidden_days.length > 0 && (
+                      <Badge tone="blue">{`Se oculta: ${WEEK.filter((d) => p.hidden_days.includes(d)).map((d) => DAYS[d].slice(0, 3)).join(", ")}`}</Badge>
+                    )}
                     {p.adult_only && <Badge tone="red">+18</Badge>}
                     {p.category_name && <Badge>{p.category_name}</Badge>}
                   </div>
@@ -71,6 +92,16 @@ export default async function ProductosPage({ searchParams }: { searchParams: Pr
                   </div>
                 </div>
               </Link>
+              <form action={toggleProduct} className="absolute right-4 top-4">
+                <input type="hidden" name="id" value={p.id} />
+                <button
+                  title={p.active ? "Ocultar en la máquina" : "Mostrar en la máquina"}
+                  className={`relative h-7 w-12 rounded-full transition ${p.active ? "bg-sys-green" : "bg-black/15"}`}
+                >
+                  <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${p.active ? "left-[22px]" : "left-0.5"}`} />
+                </button>
+              </form>
+              </div>
             );
           })}
         </div>

@@ -204,4 +204,7 @@ ALTER TABLE sales ADD COLUMN IF NOT EXISTS order_ref text;
 ALTER TABLE sales ADD COLUMN IF NOT EXISTS offer_id int REFERENCES offers(id) ON DELETE SET NULL;
 ALTER TABLE sales ADD COLUMN IF NOT EXISTS offer_name text NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS sales_order_idx ON sales (order_ref);
+
+-- Ocultar productos automaticamente ciertos dias (0 = domingo ... 6 = sabado)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS hidden_days int[] NOT NULL DEFAULT '{}';
 `;
