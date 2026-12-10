@@ -405,23 +405,8 @@ function Preview({
           )
         ) : (
           <>
-            {/* barra de arriba: dia/noche y cesta */}
-            <div className="flex items-center justify-between px-3 pt-3">
-              {v.allowNightToggle ? <MiniSwitch night={night} onClick={() => setNight(!night)} /> : <span />}
-              {v.allowCart && (
-                <span className="relative flex h-7 w-7 items-center justify-center rounded-full" style={{ background: t.surface }}>
-                  <ShoppingCart size={13} />
-                  <span
-                    className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[7px] font-bold"
-                    style={{ background: t.button, color: t.buttonText }}
-                  >
-                    2
-                  </span>
-                </span>
-              )}
-            </div>
             {/* banner de anuncios (o logo si no hay) */}
-            <div className="px-3 pt-2">
+            <div className="px-3 pt-3">
               <div className="relative aspect-[5/2] overflow-hidden rounded-2xl" style={{ background: t.surface }}>
                 {banner ? (
                   banner.kind === "video" ? (
@@ -464,6 +449,30 @@ function Preview({
             )}
 
             <Products v={v} t={t} list={list} />
+
+            {/* franja: dia/noche y cesta */}
+            <div className="mx-3 mt-1 flex items-center gap-2 rounded-2xl px-2 py-1.5" style={{ background: t.surface }}>
+              {v.allowNightToggle && <MiniSwitch night={night} onClick={() => setNight(!night)} />}
+              <span className="flex-1 text-[8px] font-semibold leading-tight">
+                {v.allowCart ? "2 productos · 7,40 €" : "Toca un producto"}
+              </span>
+              {v.allowCart && (
+                <>
+                  <span className="relative flex h-6 w-6 items-center justify-center rounded-full" style={{ background: t.background }}>
+                    <ShoppingCart size={11} />
+                    <span
+                      className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full text-[6px] font-bold"
+                      style={{ background: t.button, color: t.buttonText }}
+                    >
+                      2
+                    </span>
+                  </span>
+                  <span className="rounded-full px-2 py-1 text-[8px] font-bold" style={{ background: t.button, color: t.buttonText }}>
+                    Pagar
+                  </span>
+                </>
+              )}
+            </div>
 
             {/* pie: imagen | logo + texto | QR */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-3 pt-2">

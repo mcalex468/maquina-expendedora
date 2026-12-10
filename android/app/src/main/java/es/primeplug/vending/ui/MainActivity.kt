@@ -164,42 +164,17 @@ class MainActivity : Activity() {
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(24), dp(20), dp(24), dp(16))
 
-        col.addView(topBar(), LinearLayout.LayoutParams(MATCH_PARENT, dp(76)))
         val bw = resources.displayMetrics.widthPixels - dp(48)
-        col.addView(banner(), LinearLayout.LayoutParams(MATCH_PARENT, (bw * 0.4f).toInt()).apply { topMargin = dp(12) })
+        col.addView(banner(), LinearLayout.LayoutParams(MATCH_PARENT, (bw * 0.4f).toInt()))
         if (v.showCategories) categoryTabs()?.let { col.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) }) }
 
         val area = FrameLayout(this)
         col.addView(area, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(14) })
         fillProducts(area)
 
-        if (v.allowCart && cart.isNotEmpty()) col.addView(cartBar(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+        col.addView(strip(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
         col.addView(footer(), LinearLayout.LayoutParams(MATCH_PARENT, dp(140)).apply { topMargin = dp(12) })
         content.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-    }
-
-    /** Arriba: interruptor dia/noche a la izquierda y boton de la cesta a la derecha. */
-    private fun topBar(): View {
-        val v = catalog.visual
-        val bar = FrameLayout(this)
-        if (v.allowNightToggle) {
-            val t = DayNightSwitch(this, night)
-            t.setOnClickListener {
-                t.animateTo(!night) {
-                    night = !night
-                    showStore()
-                }
-            }
-            bar.addView(t, FrameLayout.LayoutParams(dp(136), dp(68), Gravity.START or Gravity.CENTER_VERTICAL))
-        }
-        if (v.allowCart) {
-            val c = CartButton(this, cartCount(), pal.surface, pal.text, pal.button, pal.buttonText)
-            c.setOnClickListener {
-                if (cart.isEmpty()) toast("Tu cesta está vacía. Toca un producto para añadirlo.") else showCartSheet()
-            }
-            bar.addView(c, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.END or Gravity.CENTER_VERTICAL))
-        }
-        return bar
     }
 
     // ---------------------------------------------------------------- banner de anuncios
@@ -581,18 +556,11 @@ class MainActivity : Activity() {
         val img = imageBox(p.imageUrl, p.name, 22)
         if (p.adultOnly) img.addView(pill("+18", Color.parseColor("#FF3B30"), Color.WHITE, 16f),
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
-        if (inCart > 0) img.addView(pill("$inCart en la cesta", pal.button, pal.buttonText, 16f),
-            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
         c.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         c.addView(label(p.name, if (big) 32f else 22f, pal.text, bold = true).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(4), dp(14), dp(4), 0)
-        })
-        if (big && p.description.isNotBlank()) c.addView(label(p.description, 20f, pal.muted).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(4), dp(6), dp(4), 0)
         })
         val bottom = LinearLayout(this)
         bottom.orientation = LinearLayout.HORIZONTAL
@@ -601,10 +569,10 @@ class MainActivity : Activity() {
         bottom.addView(label(euros(p.price), if (big) 40f else 28f, pal.accent, bold = true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         val action = when {
             soldOut -> pill("Agotado", mix(pal.surface, pal.text, 0.1f), pal.muted, 18f)
-            catalog.visual.allowCart -> pill("+", pal.button, pal.buttonText, 30f)
+            catalog.visual.allowCart -> pill(if (inCart > 0) "$inCart" else "+", pal.button, pal.buttonText, if (inCart > 0) 24f else 30f)
             else -> pill("Comprar", pal.button, pal.buttonText, 20f)
         }
-        bottom.addView(action)
+        bottom.addView(action, if (catalog.visual.allowCart && !soldOut) LinearLayout.LayoutParams(dp(64), dp(64)) else LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         c.addView(bottom)
         if (soldOut) c.alpha = 0.55f else {
             c.setOnClickListener { showDetail(p, stock) }
@@ -628,25 +596,17 @@ class MainActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(4), dp(14), dp(4), 0)
         })
-        val what = o.description.ifBlank {
-            o.items.entries.joinToString(" + ") { (pid, q) -> (if (q > 1) "$q × " else "") + (catalog.product(pid)?.name ?: "") }
-        }
-        c.addView(label(what, if (big) 20f else 16f, pal.muted).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(4), dp(6), dp(4), 0)
-        })
         val bottom = LinearLayout(this)
         bottom.orientation = LinearLayout.HORIZONTAL
         bottom.gravity = Gravity.CENTER_VERTICAL
         bottom.setPadding(dp(4), dp(10), 0, 0)
         bottom.addView(label(euros(o.price), if (big) 40f else 28f, pal.accent, bold = true))
-        if (regular > o.price + 0.001) bottom.addView(label(euros(regular), if (big) 22f else 17f, pal.muted).apply {
+        if (big && regular > o.price + 0.001) bottom.addView(label(euros(regular), 22f, pal.muted).apply {
             paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             setPadding(dp(12), 0, 0, 0)
         })
         bottom.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        bottom.addView(pill("Comprar", pal.button, pal.buttonText, 20f))
+        bottom.addView(pill("+", pal.button, pal.buttonText, 30f), LinearLayout.LayoutParams(dp(64), dp(64)))
         c.addView(bottom)
         c.setOnClickListener { buy(emptyMap(), o) }
         return c
@@ -715,30 +675,54 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun cartBar(): View {
-        val unit = { pid: Int -> catalog.product(pid)?.price ?: 0.0 }
-        val price = priceCart(cart, unit, catalog.offers, catalog.qtyDiscount)
+    /**
+     * Franja encima del pie: interruptor dia/noche a la izquierda y la cesta a la derecha
+     * (boton con el numero, total y "Pagar" cuando hay algo dentro).
+     */
+    private fun strip(): View {
+        val v = catalog.visual
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.background = rounded(pal.surface, 30)
-        bar.setPadding(dp(24), dp(16), dp(16), dp(16))
+        bar.setPadding(dp(14), dp(12), dp(14), dp(12))
+        if (v.allowNightToggle) {
+            val t = DayNightSwitch(this, night)
+            t.setOnClickListener {
+                t.animateTo(!night) {
+                    night = !night
+                    showStore()
+                }
+            }
+            bar.addView(t, LinearLayout.LayoutParams(dp(124), dp(62)).apply { marginEnd = dp(16) })
+        }
         val txt = LinearLayout(this)
         txt.orientation = LinearLayout.VERTICAL
-        val n = cartCount()
-        txt.addView(label("Tu cesta · $n ${if (n == 1) "producto" else "productos"}", 20f, pal.muted))
-        txt.addView(label(euros(price.total), 36f, pal.text, bold = true))
-        if (price.savings > 0.001) txt.addView(label("Ahorras ${euros(price.savings)}", 18f, pal.accent, bold = true))
-        else nextDiscountHint(n, price)?.let { txt.addView(label(it, 17f, pal.accent)) }
         bar.addView(txt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        val view = pill("Ver cesta", mix(pal.surface, pal.text, 0.08f), pal.text, 20f)
-        view.setOnClickListener { showCartSheet() }
-        txt.setOnClickListener { showCartSheet() }
-        bar.addView(view, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(12) })
-        val pay = pill("Pagar", pal.button, pal.buttonText, 26f)
-        pay.setPadding(dp(44), dp(22), dp(44), dp(22))
-        pay.setOnClickListener { buy(cart.toMap(), null) }
-        bar.addView(pay)
+        if (!v.allowCart) {
+            txt.addView(label("Toca un producto para comprarlo", 20f, pal.muted))
+            return bar
+        }
+        val n = cartCount()
+        if (n == 0) {
+            txt.addView(label("Tu cesta está vacía", 20f, pal.text, bold = true))
+            txt.addView(label("Pulsa + para añadir productos", 17f, pal.muted))
+        } else {
+            val price = priceCart(cart, { pid: Int -> catalog.product(pid)?.price ?: 0.0 }, catalog.offers, catalog.qtyDiscount)
+            txt.addView(label("$n ${if (n == 1) "producto" else "productos"} · ${euros(price.total)}", 24f, pal.text, bold = true))
+            if (price.savings > 0.001) txt.addView(label("Ahorras ${euros(price.savings)}", 17f, pal.accent, bold = true))
+            else nextDiscountHint(n, price)?.let { txt.addView(label(it, 17f, pal.accent)) }
+            txt.setOnClickListener { showCartSheet() }
+        }
+        val cb = CartButton(this, n, mix(pal.surface, pal.text, 0.08f), pal.text, pal.button, pal.buttonText)
+        cb.setOnClickListener { if (n == 0) toast("Tu cesta está vacía. Pulsa + en un producto.") else showCartSheet() }
+        bar.addView(cb, LinearLayout.LayoutParams(dp(70), dp(70)).apply { marginEnd = dp(if (n > 0) 12 else 0) })
+        if (n > 0) {
+            val pay = pill("Pagar", pal.button, pal.buttonText, 24f)
+            pay.setPadding(dp(36), dp(18), dp(36), dp(18))
+            pay.setOnClickListener { buy(cart.toMap(), null) }
+            bar.addView(pay)
+        }
         return bar
     }
 
