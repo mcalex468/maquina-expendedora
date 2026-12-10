@@ -28,6 +28,24 @@ fun euros(v: Double): String = String.format(ES, "%.2f €", v)
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
+/** Tipografia Inter (la misma que la web). Licencia SIL Open Font License. */
+object Fonts {
+    private var cache: Triple<Typeface, Typeface, Typeface>? = null
+    private fun load(c: Context): Triple<Typeface, Typeface, Typeface> = cache ?: try {
+        Triple(
+            Typeface.createFromAsset(c.assets, "fonts/Inter-Regular.otf"),
+            Typeface.createFromAsset(c.assets, "fonts/Inter-SemiBold.otf"),
+            Typeface.createFromAsset(c.assets, "fonts/Inter-ExtraBold.otf")
+        )
+    } catch (e: Exception) {
+        Triple(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, Typeface.DEFAULT_BOLD)
+    }.also { cache = it }
+
+    fun regular(c: Context) = load(c).first
+    fun semibold(c: Context) = load(c).second
+    fun heavy(c: Context) = load(c).third
+}
+
 fun Context.label(
     s: String,
     sp: Float,
@@ -38,7 +56,7 @@ fun Context.label(
     this.text = s
     textSize = sp
     setTextColor(color)
-    if (bold) setTypeface(typeface, Typeface.BOLD)
+    typeface = if (!bold) Fonts.regular(this@label) else if (sp >= 34f) Fonts.heavy(this@label) else Fonts.semibold(this@label)
     if (center) gravity = Gravity.CENTER
 }
 

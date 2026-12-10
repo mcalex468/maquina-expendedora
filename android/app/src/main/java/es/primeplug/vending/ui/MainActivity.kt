@@ -172,7 +172,7 @@ class MainActivity : Activity() {
         col.addView(area, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(14) })
         fillProducts(area)
 
-        col.addView(strip(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
+        if (v.allowCart) col.addView(strip(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
         col.addView(footer(), LinearLayout.LayoutParams(MATCH_PARENT, dp(140)).apply { topMargin = dp(12) })
         content.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
@@ -685,17 +685,7 @@ class MainActivity : Activity() {
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.background = rounded(pal.surface, 30)
-        bar.setPadding(dp(14), dp(12), dp(14), dp(12))
-        if (v.allowNightToggle) {
-            val t = DayNightSwitch(this, night)
-            t.setOnClickListener {
-                t.animateTo(!night) {
-                    night = !night
-                    showStore()
-                }
-            }
-            bar.addView(t, LinearLayout.LayoutParams(dp(124), dp(62)).apply { marginEnd = dp(16) })
-        }
+        bar.setPadding(dp(24), dp(12), dp(14), dp(12))
         val txt = LinearLayout(this)
         txt.orientation = LinearLayout.VERTICAL
         bar.addView(txt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
@@ -963,13 +953,26 @@ class MainActivity : Activity() {
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
 
-        val left = FrameLayout(this)
+        // izquierda: interruptor dia/noche (a mano y a buena altura) y, debajo, la imagen del pie
+        val left = LinearLayout(this)
+        left.orientation = LinearLayout.VERTICAL
+        left.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        if (v.allowNightToggle) {
+            val t = DayNightSwitch(this, night)
+            t.setOnClickListener {
+                t.animateTo(!night) {
+                    night = !night
+                    showStore()
+                }
+            }
+            left.addView(t, LinearLayout.LayoutParams(dp(136), dp(68)))
+        }
         if (v.footerImageUrl.isNotBlank()) {
             val img = ImageView(this)
             img.scaleType = ImageView.ScaleType.FIT_START
             img.adjustViewBounds = true
             Images.load(img, v.footerImageUrl, Machine.sync, 600)
-            left.addView(img, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+            left.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
         }
         row.addView(left, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
 
@@ -1235,7 +1238,7 @@ class MainActivity : Activity() {
         background = rounded(bg, 40)
         setPadding(dp(24), dp(12), dp(24), dp(12))
         includeFontPadding = false
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Fonts.semibold(this@MainActivity)
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

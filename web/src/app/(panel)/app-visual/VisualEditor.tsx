@@ -41,7 +41,9 @@ export function VisualEditor({
       <div className="space-y-6">
         <section className="card">
           <h2 className="text-[17px] font-semibold">Estilo</h2>
-          <p className="mb-4 text-[13px] text-ink-3">El estilo de la pantalla de venta.</p>
+          <p className="mb-4 text-[13px] text-ink-3">
+            El estilo de la pantalla de venta.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {THEMES.map((t) => (
               <button
@@ -49,16 +51,32 @@ export function VisualEditor({
                 type="button"
                 onClick={() => set("theme", t.key)}
                 className={`rounded-2xl border-2 p-3 text-left transition ${
-                  v.theme === t.key ? "border-sys-blue" : "border-transparent bg-canvas hover:border-hairline"
+                  v.theme === t.key
+                    ? "border-sys-blue"
+                    : "border-transparent bg-canvas hover:border-hairline"
                 }`}
               >
-                <div className="mb-3 flex h-16 items-end gap-1.5 rounded-xl p-2" style={{ background: t.colors.background }}>
-                  <span className="h-8 flex-1 rounded-md" style={{ background: t.colors.surface }} />
-                  <span className="h-8 flex-1 rounded-md" style={{ background: t.colors.surface }} />
-                  <span className="h-4 w-8 rounded-full" style={{ background: t.colors.button }} />
+                <div
+                  className="mb-3 flex h-16 items-end gap-1.5 rounded-xl p-2"
+                  style={{ background: t.colors.background }}
+                >
+                  <span
+                    className="h-8 flex-1 rounded-md"
+                    style={{ background: t.colors.surface }}
+                  />
+                  <span
+                    className="h-8 flex-1 rounded-md"
+                    style={{ background: t.colors.surface }}
+                  />
+                  <span
+                    className="h-4 w-8 rounded-full"
+                    style={{ background: t.colors.button }}
+                  />
                 </div>
                 <div className="text-[14px] font-semibold">{t.name}</div>
-                <div className="text-[12px] leading-snug text-ink-3">{t.description}</div>
+                <div className="text-[12px] leading-snug text-ink-3">
+                  {t.description}
+                </div>
               </button>
             ))}
           </div>
@@ -67,7 +85,9 @@ export function VisualEditor({
             <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
               <span>
                 Botón día / noche
-                <span className="block text-[12px] text-ink-4">El cliente puede cambiar a modo noche</span>
+                <span className="block text-[12px] text-ink-4">
+                  El cliente puede cambiar a modo noche
+                </span>
               </span>
               <input
                 type="checkbox"
@@ -78,7 +98,12 @@ export function VisualEditor({
             </label>
             <div>
               <label className="label">Estilo del modo noche</label>
-              <select className="input" value={v.nightTheme} onChange={(e) => set("nightTheme", e.target.value)} disabled={!v.allowNightToggle}>
+              <select
+                className="input"
+                value={v.nightTheme}
+                onChange={(e) => set("nightTheme", e.target.value)}
+                disabled={!v.allowNightToggle}
+              >
                 {THEMES.filter((t) => t.dark).map((t) => (
                   <option key={t.key} value={t.key}>
                     {t.name}
@@ -89,7 +114,9 @@ export function VisualEditor({
             <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
               <span>
                 Pestañas de categorías
-                <span className="block text-[12px] text-ink-4">Todo, Packs, Vapers, Fiesta…</span>
+                <span className="block text-[12px] text-ink-4">
+                  Todo, Packs, Vapers, Fiesta…
+                </span>
               </span>
               <input
                 type="checkbox"
@@ -102,8 +129,12 @@ export function VisualEditor({
         </section>
 
         <section className="card">
-          <h2 className="text-[17px] font-semibold">Presentación de los productos</h2>
-          <p className="mb-4 text-[13px] text-ink-3">Cómo se colocan los productos en la pantalla.</p>
+          <h2 className="text-[17px] font-semibold">
+            Presentación de los productos
+          </h2>
+          <p className="mb-4 text-[13px] text-ink-3">
+            Cómo se colocan los productos en la pantalla.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {LAYOUTS.map((l) => (
               <button
@@ -111,13 +142,19 @@ export function VisualEditor({
                 type="button"
                 onClick={() => set("layout", l.key)}
                 className={`flex items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
-                  v.layout === l.key ? "border-sys-blue" : "border-transparent bg-canvas hover:border-hairline"
+                  v.layout === l.key
+                    ? "border-sys-blue"
+                    : "border-transparent bg-canvas hover:border-hairline"
                 }`}
               >
                 <LayoutIcon kind={l.key} />
                 <span>
-                  <span className="block text-[14px] font-semibold">{l.name}</span>
-                  <span className="block text-[12px] leading-snug text-ink-3">{l.description}</span>
+                  <span className="block text-[14px] font-semibold">
+                    {l.name}
+                  </span>
+                  <span className="block text-[12px] leading-snug text-ink-3">
+                    {l.description}
+                  </span>
                 </span>
               </button>
             ))}
@@ -126,9 +163,16 @@ export function VisualEditor({
             <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
               <span>
                 Movimiento automático
-                <span className="block text-[12px] text-ink-4">Los productos se mueven solos mientras nadie toca</span>
+                <span className="block text-[12px] text-ink-4">
+                  Los productos se mueven solos mientras nadie toca
+                </span>
               </span>
-              <input type="checkbox" checked={v.autoMove} onChange={(e) => set("autoMove", e.target.checked)} className="h-5 w-5 accent-sys-green" />
+              <input
+                type="checkbox"
+                checked={v.autoMove}
+                onChange={(e) => set("autoMove", e.target.checked)}
+                className="h-5 w-5 accent-sys-green"
+              />
             </label>
             <div>
               <label className="label">Velocidad</label>
@@ -143,7 +187,11 @@ export function VisualEditor({
                       v.moveSpeed === k ? "bg-white shadow-soft" : "text-ink-3"
                     }`}
                   >
-                    {k === "lento" ? "Lento" : k === "normal" ? "Normal" : "Rápido"}
+                    {k === "lento"
+                      ? "Lento"
+                      : k === "normal"
+                        ? "Normal"
+                        : "Rápido"}
                   </button>
                 ))}
               </div>
@@ -153,14 +201,23 @@ export function VisualEditor({
 
         <section className="card">
           <h2 className="text-[17px] font-semibold">Cesta</h2>
-          <p className="mb-4 text-[13px] text-ink-3">El cliente puede elegir varios productos y pagarlos de una vez.</p>
+          <p className="mb-4 text-[13px] text-ink-3">
+            El cliente puede elegir varios productos y pagarlos de una vez.
+          </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
               <span>
                 Permitir varios productos
-                <span className="block text-[12px] text-ink-4">Si no, cada compra es de un producto</span>
+                <span className="block text-[12px] text-ink-4">
+                  Si no, cada compra es de un producto
+                </span>
               </span>
-              <input type="checkbox" checked={v.allowCart} onChange={(e) => set("allowCart", e.target.checked)} className="h-5 w-5 accent-sys-green" />
+              <input
+                type="checkbox"
+                checked={v.allowCart}
+                onChange={(e) => set("allowCart", e.target.checked)}
+                className="h-5 w-5 accent-sys-green"
+              />
             </label>
             <div>
               <label className="label">Máximo de productos por compra</label>
@@ -182,7 +239,9 @@ export function VisualEditor({
             <h2 className="text-[17px] font-semibold">Logo e imágenes</h2>
 
             <p className="text-[13px] text-ink-3">
-              Arriba va el banner de anuncios (si no hay, sale el logo). Abajo: imagen del pie a la izquierda, logo en el centro y QR a la derecha.
+              Arriba va el banner de anuncios (si no hay, sale el logo). Abajo:
+              imagen del pie a la izquierda, logo en el centro y QR a la
+              derecha.
             </p>
           </div>
           <ImageField
@@ -215,14 +274,26 @@ export function VisualEditor({
             </div>
             <div>
               <label className="label">Instagram</label>
-              <input className="input" value={v.instagram} onChange={(e) => set("instagram", e.target.value)} placeholder="@primeplugoficial" />
+              <input
+                className="input"
+                value={v.instagram}
+                onChange={(e) => set("instagram", e.target.value)}
+                placeholder="@primeplugoficial"
+              />
             </div>
             <div>
               <label className="label">Web oficial</label>
-              <input className="input" value={v.website} onChange={(e) => set("website", e.target.value)} placeholder="https://primeplug.es" />
+              <input
+                className="input"
+                value={v.website}
+                onChange={(e) => set("website", e.target.value)}
+                placeholder="https://primeplug.es"
+              />
             </div>
             <div className="sm:col-span-2">
-              <label className="label">Enlace del código QR (abajo a la derecha)</label>
+              <label className="label">
+                Enlace del código QR (abajo a la derecha)
+              </label>
               <input
                 className="input"
                 value={v.reviews}
@@ -232,10 +303,17 @@ export function VisualEditor({
             </div>
             <div>
               <label className="label">Texto bajo el QR</label>
-              <input className="input" value={v.qrLabel} onChange={(e) => set("qrLabel", e.target.value)} placeholder="Síguenos" />
+              <input
+                className="input"
+                value={v.qrLabel}
+                onChange={(e) => set("qrLabel", e.target.value)}
+                placeholder="Síguenos"
+              />
             </div>
             <div>
-              <label className="label">Segundos de cada anuncio del banner</label>
+              <label className="label">
+                Segundos de cada anuncio del banner
+              </label>
               <input
                 type="number"
                 min={3}
@@ -246,7 +324,9 @@ export function VisualEditor({
               />
             </div>
             <div>
-              <label className="label">Segundos sin tocar hasta mostrar anuncios</label>
+              <label className="label">
+                Segundos sin tocar hasta mostrar anuncios
+              </label>
               <input
                 type="number"
                 min={10}
@@ -261,7 +341,11 @@ export function VisualEditor({
 
         <div className="sticky bottom-4 z-10 flex items-center justify-end gap-3 rounded-full bg-white/80 p-2 pl-5 shadow-lift backdrop-blur">
           <span className="mr-auto text-[13px] text-ink-3">
-            {saved ? "Guardado. La máquina lo aplicará en su próxima conexión." : dirty ? "Tienes cambios sin guardar" : "Sin cambios"}
+            {saved
+              ? "Guardado. La máquina lo aplicará en su próxima conexión."
+              : dirty
+                ? "Tienes cambios sin guardar"
+                : "Sin cambios"}
           </span>
           <button
             className="btn-secondary"
@@ -291,7 +375,9 @@ export function VisualEditor({
       {/* ------------------------------------------------ vista previa */}
       <div className="lg:sticky lg:top-10 lg:self-start">
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-[13px] font-medium text-ink-3">Vista previa</span>
+          <span className="text-[13px] font-medium text-ink-3">
+            Vista previa
+          </span>
           <div className="flex gap-1 rounded-full bg-black/[0.05] p-1">
             {(["venta", "reposo"] as const).map((k) => (
               <button
@@ -304,7 +390,15 @@ export function VisualEditor({
             ))}
           </div>
         </div>
-        <Preview v={v} night={night} setNight={setNight} products={products} categories={categories} screen={screen} ads={ads} />
+        <Preview
+          v={v}
+          night={night}
+          setNight={setNight}
+          products={products}
+          categories={categories}
+          screen={screen}
+          ads={ads}
+        />
       </div>
     </div>
   );
@@ -328,7 +422,11 @@ function ImageField({
       <div className="flex h-20 w-40 items-center justify-center overflow-hidden rounded-xl bg-[repeating-conic-gradient(#eee_0_25%,#fff_0_50%)] bg-[length:16px_16px]">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className="max-h-full max-w-full object-contain" />
+          <img
+            src={value}
+            alt=""
+            className="max-h-full max-w-full object-contain"
+          />
         ) : (
           <span className="text-[12px] text-ink-4">Sin imagen</span>
         )}
@@ -346,7 +444,11 @@ function ImageField({
             onDone={(f) => onChange(f[0]?.url ?? value)}
           />
           {value && (
-            <button type="button" className="text-[13px] text-sys-red hover:underline" onClick={() => onChange("")}>
+            <button
+              type="button"
+              className="text-[13px] text-sys-red hover:underline"
+              onClick={() => onChange("")}
+            >
               Quitar
             </button>
           )}
@@ -373,60 +475,118 @@ function Preview({
   screen: "venta" | "reposo";
   ads: { url: string; kind: string; slot: string }[];
 }) {
-  const t = themeByKey(night && v.allowNightToggle ? v.nightTheme : v.theme).colors;
+  const t = themeByKey(
+    night && v.allowNightToggle ? v.nightTheme : v.theme,
+  ).colors;
   const list = products.length
     ? products
-    : Array.from({ length: 6 }, (_, i) => ({ name: `Producto ${i + 1}`, price: 2.5 + i, image: "", soldOut: i === 4 }));
+    : Array.from({ length: 6 }, (_, i) => ({
+        name: `Producto ${i + 1}`,
+        price: 2.5 + i,
+        image: "",
+        soldOut: i === 4,
+      }));
   const banners = ads.filter((a) => a.slot !== "pantalla");
   const full = ads.find((a) => a.slot !== "banner") ?? null;
   const [bi, setBi] = useState(0);
   useEffect(() => {
     if (banners.length < 2) return;
-    const id = setInterval(() => setBi((i) => (i + 1) % banners.length), v.bannerSeconds * 1000);
+    const id = setInterval(
+      () => setBi((i) => (i + 1) % banners.length),
+      v.bannerSeconds * 1000,
+    );
     return () => clearInterval(id);
   }, [banners.length, v.bannerSeconds]);
   const banner = banners.length ? banners[bi % banners.length] : null;
 
   return (
     <div className="mx-auto w-[300px] rounded-[38px] bg-ink p-2.5 shadow-lift">
-      <div className="relative flex aspect-[9/16] flex-col overflow-hidden rounded-[30px]" style={{ background: t.background, color: t.text }}>
+      <div
+        className="relative flex aspect-[9/16] flex-col overflow-hidden rounded-[30px]"
+        style={{ background: t.background, color: t.text }}
+      >
         {screen === "reposo" ? (
           full ? (
             full.kind === "video" ? (
-              <video src={full.url} className="h-full w-full object-cover" muted loop autoPlay playsInline />
+              <video
+                src={full.url}
+                className="h-full w-full object-cover"
+                muted
+                loop
+                autoPlay
+                playsInline
+              />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={full.url} alt="" className="h-full w-full object-cover" />
+              <img
+                src={full.url}
+                alt=""
+                className="h-full w-full object-cover"
+              />
             )
           ) : (
-            <div className="m-auto px-6 text-center text-[12px]" style={{ color: t.muted }}>
-              Aquí rotarán tus anuncios de pantalla completa cuando nadie toque la pantalla.
+            <div
+              className="m-auto px-6 text-center text-[12px]"
+              style={{ color: t.muted }}
+            >
+              Aquí rotarán tus anuncios de pantalla completa cuando nadie toque
+              la pantalla.
             </div>
           )
         ) : (
           <>
             {/* banner de anuncios (o logo si no hay) */}
             <div className="px-3 pt-3">
-              <div className="relative aspect-[5/2] overflow-hidden rounded-2xl" style={{ background: t.surface }}>
+              <div
+                className="relative aspect-[5/2] overflow-hidden rounded-2xl"
+                style={{ background: t.surface }}
+              >
                 {banner ? (
                   banner.kind === "video" ? (
-                    <video key={banner.url} src={banner.url} className="pp-show h-full w-full object-cover" muted loop autoPlay playsInline />
+                    <video
+                      key={banner.url}
+                      src={banner.url}
+                      className="pp-show h-full w-full object-cover"
+                      muted
+                      loop
+                      autoPlay
+                      playsInline
+                    />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={banner.url} src={banner.url} alt="" className="pp-show h-full w-full object-cover" />
+                    <img
+                      key={banner.url}
+                      src={banner.url}
+                      alt=""
+                      className="pp-show h-full w-full object-cover"
+                    />
                   )
                 ) : v.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={v.logoUrl} alt="" className="m-auto h-full max-w-[70%] object-contain p-4" />
+                  <img
+                    src={v.logoUrl}
+                    alt=""
+                    className="m-auto h-full max-w-[70%] object-contain p-4"
+                  />
                 ) : (
-                  <div className="flex h-full items-center justify-center text-[10px]" style={{ color: t.muted }}>
+                  <div
+                    className="flex h-full items-center justify-center text-[10px]"
+                    style={{ color: t.muted }}
+                  >
                     Banner de anuncios
                   </div>
                 )}
                 {banners.length > 1 && (
                   <div className="absolute bottom-1.5 left-0 right-0 flex justify-center gap-1">
                     {banners.map((_, j) => (
-                      <span key={j} className="h-1 rounded-full bg-white transition-all" style={{ width: j === bi % banners.length ? 10 : 4, opacity: j === bi % banners.length ? 1 : 0.5 }} />
+                      <span
+                        key={j}
+                        className="h-1 rounded-full bg-white transition-all"
+                        style={{
+                          width: j === bi % banners.length ? 10 : 4,
+                          opacity: j === bi % banners.length ? 1 : 0.5,
+                        }}
+                      />
                     ))}
                   </div>
                 )}
@@ -436,11 +596,19 @@ function Preview({
             {/* categorias */}
             {v.showCategories && (
               <div className="flex gap-1.5 overflow-hidden px-3 py-2">
-                {["Todo", "Ofertas", ...categories.filter((c) => c !== "Packs").slice(0, 3)].map((c, i) => (
+                {[
+                  "Todo",
+                  "Ofertas",
+                  ...categories.filter((c) => c !== "Packs").slice(0, 3),
+                ].map((c, i) => (
                   <span
                     key={c}
                     className="shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold"
-                    style={i === 0 ? { background: t.button, color: t.buttonText } : { background: t.surface, color: t.muted }}
+                    style={
+                      i === 0
+                        ? { background: t.button, color: t.buttonText }
+                        : { background: t.surface, color: t.muted }
+                    }
                   >
                     {c}
                   </span>
@@ -450,47 +618,73 @@ function Preview({
 
             <Products v={v} t={t} list={list} />
 
-            {/* franja: dia/noche y cesta */}
-            <div className="mx-3 mt-1 flex items-center gap-2 rounded-2xl px-2 py-1.5" style={{ background: t.surface }}>
-              {v.allowNightToggle && <MiniSwitch night={night} onClick={() => setNight(!night)} />}
-              <span className="flex-1 text-[8px] font-semibold leading-tight">
-                {v.allowCart ? "2 productos · 7,40 €" : "Toca un producto"}
-              </span>
-              {v.allowCart && (
-                <>
-                  <span className="relative flex h-6 w-6 items-center justify-center rounded-full" style={{ background: t.background }}>
-                    <ShoppingCart size={11} />
+            {/* franja: cesta */}
+            {v.allowCart && (
+              <div
+                className="mx-3 mt-1 flex items-center gap-2 rounded-2xl px-3 py-1.5"
+                style={{ background: t.surface }}
+              >
+                <span className="flex-1 text-[8px] font-semibold leading-tight">
+                  2 productos · 7,40 €
+                </span>
+                {v.allowCart && (
+                  <>
                     <span
-                      className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full text-[6px] font-bold"
+                      className="relative flex h-6 w-6 items-center justify-center rounded-full"
+                      style={{ background: t.background }}
+                    >
+                      <ShoppingCart size={11} />
+                      <span
+                        className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full text-[6px] font-bold"
+                        style={{ background: t.button, color: t.buttonText }}
+                      >
+                        2
+                      </span>
+                    </span>
+                    <span
+                      className="rounded-full px-2 py-1 text-[8px] font-bold"
                       style={{ background: t.button, color: t.buttonText }}
                     >
-                      2
+                      Pagar
                     </span>
-                  </span>
-                  <span className="rounded-full px-2 py-1 text-[8px] font-bold" style={{ background: t.button, color: t.buttonText }}>
-                    Pagar
-                  </span>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* pie: imagen | logo + texto | QR */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-3 pt-2">
-              <div className="min-w-0">
+              <div className="flex min-w-0 flex-col items-start gap-1">
+                {v.allowNightToggle && (
+                  <MiniSwitch night={night} onClick={() => setNight(!night)} />
+                )}
                 {v.footerImageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={v.footerImageUrl} alt="" className="h-7 max-w-full object-contain object-left" />
+                  <img
+                    src={v.footerImageUrl}
+                    alt=""
+                    className="h-5 max-w-full object-contain object-left"
+                  />
                 )}
               </div>
               <div className="flex max-w-[110px] flex-col items-center text-center">
                 {v.logoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={v.logoUrl} alt="" className="h-4 max-w-full object-contain" />
+                  <img
+                    src={v.logoUrl}
+                    alt=""
+                    className="h-4 max-w-full object-contain"
+                  />
                 ) : (
-                  <span className="text-[10px] font-bold tracking-wide">PRIMEPLUG</span>
+                  <span className="text-[10px] font-bold tracking-wide">
+                    PRIMEPLUG
+                  </span>
                 )}
                 {(v.footer || v.instagram) && (
-                  <span className="mt-0.5 text-[7px] leading-tight" style={{ color: t.muted }}>
+                  <span
+                    className="mt-0.5 text-[7px] leading-tight"
+                    style={{ color: t.muted }}
+                  >
                     {v.footer || v.instagram}
                   </span>
                 )}
@@ -500,10 +694,16 @@ function Preview({
                   <>
                     <span className="grid h-9 w-9 grid-cols-5 gap-[1px] rounded bg-white p-[3px]">
                       {Array.from({ length: 25 }, (_, i) => (
-                        <span key={i} className={(i * 7) % 3 ? "bg-black" : "bg-white"} />
+                        <span
+                          key={i}
+                          className={(i * 7) % 3 ? "bg-black" : "bg-white"}
+                        />
                       ))}
                     </span>
-                    <span className="mt-0.5 text-[7px]" style={{ color: t.muted }}>
+                    <span
+                      className="mt-0.5 text-[7px]"
+                      style={{ color: t.muted }}
+                    >
                       {v.qrLabel}
                     </span>
                   </>
@@ -518,14 +718,24 @@ function Preview({
 }
 
 /** Interruptor dia/noche como en la maquina: paisaje de dia o de noche con la bola deslizandose. */
-function MiniSwitch({ night, onClick }: { night: boolean; onClick: () => void }) {
+function MiniSwitch({
+  night,
+  onClick,
+}: {
+  night: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       title="Día / noche"
       className="relative h-6 w-12 overflow-hidden rounded-full transition-colors duration-300"
-      style={{ background: night ? "linear-gradient(135deg,#3b2a8c,#1b1446)" : "linear-gradient(135deg,#a8ecd8,#5fc6b8)" }}
+      style={{
+        background: night
+          ? "linear-gradient(135deg,#3b2a8c,#1b1446)"
+          : "linear-gradient(135deg,#a8ecd8,#5fc6b8)",
+      }}
     >
       {night ? (
         <>
@@ -552,15 +762,29 @@ type Colors = ReturnType<typeof themeByKey>["colors"];
 
 function Card({ p, t, big }: { p: PP; t: Colors; big?: boolean }) {
   return (
-    <div className={`flex h-full flex-col rounded-xl p-1.5 ${p.soldOut ? "opacity-40" : ""}`} style={{ background: t.surface }}>
+    <div
+      className={`flex h-full flex-col rounded-xl p-1.5 ${p.soldOut ? "opacity-40" : ""}`}
+      style={{ background: t.surface }}
+    >
       <div className="mb-1 aspect-square overflow-hidden rounded-lg bg-white">
         {p.image && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image} alt="" className="h-full w-full object-contain p-1" />
+          <img
+            src={p.image}
+            alt=""
+            className="h-full w-full object-contain p-1"
+          />
         )}
       </div>
-      <div className={`line-clamp-2 font-semibold leading-tight ${big ? "text-[11px]" : "text-[8px]"}`}>{p.name}</div>
-      <div className={`mt-auto pt-0.5 font-bold ${big ? "text-[15px]" : "text-[10px]"}`} style={{ color: t.accent }}>
+      <div
+        className={`line-clamp-2 font-semibold leading-tight ${big ? "text-[11px]" : "text-[8px]"}`}
+      >
+        {p.name}
+      </div>
+      <div
+        className={`mt-auto pt-0.5 font-bold ${big ? "text-[15px]" : "text-[10px]"}`}
+        style={{ color: t.accent }}
+      >
         {p.soldOut ? "Agotado" : euros(p.price)}
       </div>
     </div>
@@ -571,24 +795,38 @@ function Products({ v, t, list }: { v: AppVisual; t: Colors; list: PP[] }) {
   const k = SPEED[v.moveSpeed];
   // lista repetida para que el desplazamiento continuo no se corte
   const repeat = (l: PP[]) => {
-    const half = Array.from({ length: Math.max(1, Math.ceil(5 / l.length)) }, () => l).flat();
+    const half = Array.from(
+      { length: Math.max(1, Math.ceil(5 / l.length)) },
+      () => l,
+    ).flat();
     return [...half, ...half];
   };
   const anim = (dur: number, rev = false) =>
     v.autoMove
-      ? { className: rev ? "pp-marquee-rev" : "pp-marquee", style: { ["--pp-speed" as string]: `${dur * k}s` } as React.CSSProperties }
+      ? {
+          className: rev ? "pp-marquee-rev" : "pp-marquee",
+          style: {
+            ["--pp-speed" as string]: `${dur * k}s`,
+          } as React.CSSProperties,
+        }
       : { className: "", style: {} as React.CSSProperties };
 
   if (v.layout === "dosfilas") {
     const half = Math.ceil(list.length / 2);
-    const rows = [list.slice(0, half), list.slice(half).length ? list.slice(half) : list];
+    const rows = [
+      list.slice(0, half),
+      list.slice(half).length ? list.slice(half) : list,
+    ];
     return (
       <div className="flex flex-1 flex-col justify-center gap-2 overflow-hidden py-1">
         {rows.map((r, i) => {
           const a = anim(14 + i * 4, i === 1);
           return (
             <div key={i} className="overflow-hidden pl-3">
-              <div className={`flex w-max gap-1.5 ${a.className}`} style={a.style}>
+              <div
+                className={`flex w-max gap-1.5 ${a.className}`}
+                style={a.style}
+              >
                 {(v.autoMove ? repeat(r) : r).map((p, j) => (
                   <div key={j} className="w-[80px]">
                     <Card p={p} t={t} />
@@ -623,11 +861,19 @@ function Products({ v, t, list }: { v: AppVisual; t: Colors; list: PP[] }) {
     <div className="relative flex-1 overflow-hidden px-3 py-1">
       <div
         className={`grid grid-cols-3 content-start gap-1.5 ${many && v.autoMove ? "pp-scroll" : ""}`}
-        style={many && v.autoMove ? ({ ["--pp-speed" as string]: `${18 * k}s` } as React.CSSProperties) : undefined}
+        style={
+          many && v.autoMove
+            ? ({
+                ["--pp-speed" as string]: `${18 * k}s`,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
-        {(many && v.autoMove ? [...list, ...list] : list.slice(0, 9)).map((p, i) => (
-          <Card key={i} p={p} t={t} />
-        ))}
+        {(many && v.autoMove ? [...list, ...list] : list.slice(0, 9)).map(
+          (p, i) => (
+            <Card key={i} p={p} t={t} />
+          ),
+        )}
       </div>
     </div>
   );
