@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { layoutKey, themeKey, type AppVisual } from "@/lib/themes";
+import { changed } from "@/lib/changed";
 
 const url = (v: string) => (/^https:\/\//.test(v.trim()) ? v.trim().slice(0, 500) : "");
 const text = (v: string, n = 120) => String(v ?? "").trim().slice(0, n);
@@ -34,6 +35,7 @@ export async function saveVisual(machineId: number, v: AppVisual) {
     bannerSeconds: Math.min(60, Math.max(3, Math.round(Number(v.bannerSeconds) || 6))),
   };
   await query("UPDATE machines SET ui = ui || $1::jsonb WHERE id = $2", [JSON.stringify(clean), machineId]);
+  changed();
   revalidatePath("/app-visual");
   revalidatePath("/anuncios");
 }

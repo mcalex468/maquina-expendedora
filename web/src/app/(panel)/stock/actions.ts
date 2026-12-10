@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth";
 import { tx } from "@/lib/db";
+import { changed } from "@/lib/changed";
 
 export type LaneInput = {
   productId: number | null;
@@ -39,6 +40,7 @@ export async function saveLane(machineId: number, lane: number, input: LaneInput
       ]);
     }
   });
+  changed();
   revalidatePath("/stock");
   revalidatePath("/");
 }
@@ -76,6 +78,7 @@ export async function fillLanes(machineId: number, scope: "all" | number | numbe
       ]);
     }
   });
+  changed();
   revalidatePath("/stock");
   revalidatePath("/");
 }

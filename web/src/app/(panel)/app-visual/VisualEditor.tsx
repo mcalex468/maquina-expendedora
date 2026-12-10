@@ -356,7 +356,7 @@ export function VisualEditor({
         <div className="sticky bottom-4 z-10 flex items-center justify-end gap-3 rounded-full bg-white/80 p-2 pl-5 shadow-lift backdrop-blur">
           <span className="mr-auto text-[13px] text-ink-3">
             {saved
-              ? "Guardado. La máquina lo aplicará en su próxima conexión."
+              ? "Guardado. La máquina lo aplicará en menos de un minuto."
               : dirty
                 ? "Tienes cambios sin guardar"
                 : "Sin cambios"}

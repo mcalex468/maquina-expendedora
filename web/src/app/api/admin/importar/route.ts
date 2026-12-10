@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
 import { one, query } from "@/lib/db";
 import { setQtyDiscount } from "@/lib/discount";
+import { changed } from "@/lib/changed";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -151,5 +152,6 @@ export async function POST(req: NextRequest) {
     await query("UPDATE machines SET ui = ui || $1::jsonb WHERE id = $2", [JSON.stringify(body.visual), Number(body.lanes.machineId)]);
     out.visual = Object.keys(body.visual);
   }
+  changed();
   return NextResponse.json({ ok: true, ...out });
 }

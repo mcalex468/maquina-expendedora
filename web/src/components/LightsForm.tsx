@@ -35,7 +35,7 @@ export function LightsForm({ id, initial, action }: { id: number; initial: Light
         <div>
           <h2 className="text-[17px] font-semibold">Luces</h2>
           <p className="mt-1 text-[14px] text-ink-3">
-            La tira LED de la máquina. Los cambios llegan a la máquina en su próxima conexión (como mucho 15 minutos).
+            La tira LED de la máquina. Los cambios llegan a la máquina en menos de un minuto.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-[13px] text-ink-3">

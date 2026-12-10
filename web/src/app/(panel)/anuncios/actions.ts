@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth";
 import { query, tx } from "@/lib/db";
+import { changed } from "@/lib/changed";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, Math.round(Number(v) || 0)));
 
@@ -22,6 +23,7 @@ export async function addAds(files: { url: string; kind: "image" | "video"; name
       ["pantalla", "banner", "ambos"].includes(f.slot ?? "") ? f.slot : "ambos",
     ]);
   }
+  changed();
   revalidatePath("/anuncios");
 }
 
@@ -40,6 +42,7 @@ export async function updateAd(id: number, data: { title?: string; duration_s?: 
   if (data.active !== undefined) await query("UPDATE ads SET active = $1 WHERE id = $2", [data.active, id]);
   if (data.slot !== undefined && ["pantalla", "banner", "ambos"].includes(data.slot))
     await query("UPDATE ads SET slot = $1 WHERE id = $2", [data.slot, id]);
+  changed();
   revalidatePath("/anuncios");
 }
 
@@ -54,11 +57,13 @@ export async function moveAd(id: number, dir: -1 | 1) {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     for (const [k, v] of ids.entries()) await c.query("UPDATE ads SET sort = $1 WHERE id = $2", [k + 1, v]);
   });
+  changed();
   revalidatePath("/anuncios");
 }
 
 export async function deleteAd(id: number) {
   await requireSection("anuncios");
   await query("DELETE FROM ads WHERE id = $1", [id]);
+  changed();
   revalidatePath("/anuncios");
 }

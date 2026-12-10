@@ -6,6 +6,7 @@ import { requireSection } from "@/lib/auth";
 import { query, tx } from "@/lib/db";
 import { createLanes, newToken } from "@/lib/seed";
 import { readLights } from "@/lib/lights";
+import { changed } from "@/lib/changed";
 
 const grid = (v: FormDataEntryValue | null, def: number) => Math.min(10, Math.max(1, Number(v) || def));
 
@@ -22,6 +23,7 @@ export async function createMachine(form: FormData) {
     await createLanes(c, r.rows[0].id, rows, cols);
     return r.rows[0].id as number;
   });
+  changed();
   revalidatePath("/maquinas");
   redirect(`/maquinas/${id}`);
 }
@@ -50,8 +52,10 @@ export async function updateMachine(form: FormData) {
       [id, rows, cols]
     );
   });
+  changed();
   revalidatePath(`/maquinas/${id}`);
   revalidatePath("/maquinas");
+  changed();
   revalidatePath("/stock");
   redirect(`/maquinas/${id}?ok=1`);
 }
@@ -60,6 +64,7 @@ export async function regenerateToken(form: FormData) {
   await requireSection("maquinas");
   const id = Number(form.get("id"));
   await query("UPDATE machines SET token = $1 WHERE id = $2", [newToken(), id]);
+  changed();
   revalidatePath(`/maquinas/${id}`);
   redirect(`/maquinas/${id}?ok=1`);
 }
@@ -67,6 +72,7 @@ export async function regenerateToken(form: FormData) {
 export async function deleteMachine(form: FormData) {
   await requireSection("maquinas");
   await query("DELETE FROM machines WHERE id = $1", [Number(form.get("id"))]);
+  changed();
   revalidatePath("/maquinas");
   redirect("/maquinas");
 }
@@ -84,6 +90,7 @@ export async function saveLights(form: FormData) {
   });
   lights.updatedAt = new Date().toISOString();
   await query("UPDATE machines SET lights = $1 WHERE id = $2", [JSON.stringify(lights), id]);
+  changed();
   revalidatePath(`/maquinas/${id}`);
   redirect(`/maquinas/${id}?ok=luces#luces`);
 }

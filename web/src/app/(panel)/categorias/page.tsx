@@ -3,6 +3,7 @@ import { requireSection } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { changed } from "@/lib/changed";
 
 async function save(form: FormData) {
   "use server";
@@ -14,6 +15,7 @@ async function save(form: FormData) {
   if (!name) return;
   if (id) await query("UPDATE categories SET name=$1, code=$2, sort=$3 WHERE id=$4", [name, code, sort, id]);
   else await query("INSERT INTO categories (name, code, sort) VALUES ($1,$2,$3)", [name, code, sort]);
+  changed();
   revalidatePath("/categorias");
 }
 
@@ -21,6 +23,7 @@ async function remove(form: FormData) {
   "use server";
   await requireSection("categorias");
   await query("DELETE FROM categories WHERE id = $1", [Number(form.get("id"))]);
+  changed();
   revalidatePath("/categorias");
 }
 

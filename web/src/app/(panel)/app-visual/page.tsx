@@ -32,7 +32,7 @@ export default async function AppVisualPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="App visual"
-        subtitle="Cómo se ve la pantalla de la máquina. Los cambios llegan a la máquina en su siguiente conexión."
+        subtitle="Cómo se ve la pantalla de la máquina. Los cambios llegan a la máquina en menos de un minuto."
         action={
           ms.length > 1 ? (
             <div className="flex flex-wrap gap-2">

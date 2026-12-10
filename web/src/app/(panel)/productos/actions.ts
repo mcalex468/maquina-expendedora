@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSection } from "@/lib/auth";
 import { query } from "@/lib/db";
+import { changed } from "@/lib/changed";
 
 const num = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(",", ".").trim());
 
@@ -64,6 +65,7 @@ export async function saveProduct(form: FormData) {
   } catch (e) {
     redirect(`${back}?error=${encodeURIComponent((e as Error).message)}`);
   }
+  changed();
   revalidatePath("/productos");
   revalidatePath("/stock");
   redirect("/productos?ok=1");
@@ -73,6 +75,7 @@ export async function deleteProduct(form: FormData) {
   await requireSection("productos");
   const id = Number(form.get("id"));
   await query("DELETE FROM products WHERE id = $1", [id]);
+  changed();
   revalidatePath("/productos");
   revalidatePath("/stock");
   redirect("/productos?ok=1");
@@ -82,6 +85,7 @@ export async function deleteProduct(form: FormData) {
 export async function toggleProduct(form: FormData) {
   await requireSection("productos");
   await query("UPDATE products SET active = NOT active, updated_at = now() WHERE id = $1", [Number(form.get("id"))]);
+  changed();
   revalidatePath("/productos");
   revalidatePath("/stock");
 }
@@ -90,6 +94,7 @@ export async function toggleProduct(form: FormData) {
 export async function setAdultVisible(form: FormData) {
   await requireSection("productos");
   await query("UPDATE products SET active = $1, updated_at = now() WHERE adult_only", [form.get("show") === "1"]);
+  changed();
   revalidatePath("/productos");
   revalidatePath("/stock");
   redirect("/productos?ok=1");

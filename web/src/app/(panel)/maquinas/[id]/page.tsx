@@ -41,7 +41,7 @@ export default async function MaquinaPage({
       />
       {ok && (
         <Notice tone="ok">
-          {ok === "luces" ? "Luces guardadas. La máquina las aplicará en su próxima conexión." : "Cambios guardados."}
+          {ok === "luces" ? "Luces guardadas. La máquina las aplicará en menos de un minuto." : "Cambios guardados."}
         </Notice>
       )}
 

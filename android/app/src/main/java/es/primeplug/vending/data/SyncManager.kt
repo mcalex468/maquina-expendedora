@@ -53,6 +53,29 @@ class SyncManager(
 
     fun start() {
         exec.scheduleWithFixedDelay({ syncNow() }, 3, 15 * 60, TimeUnit.SECONDS)
+        // Cada 30 s pregunta si hubo cambios en la web (no despierta la base de datos); si los hay, sincroniza ya
+        exec.scheduleWithFixedDelay({ checkRev() }, 40, 30, TimeUnit.SECONDS)
+    }
+
+    @Volatile private var lastRev: String? = null
+
+    private fun checkRev() {
+        if (!configured) return
+        try {
+            val url = config().serverUrl.trimEnd('/') + "/api/device/rev"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 8_000; readTimeout = 8_000 }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val rev = JSONObject(body).optString("rev")
+            if (rev.isBlank()) return
+            val prev = lastRev
+            lastRev = rev
+            if (prev != null && prev != rev) {
+                log.log("WEB", "Hay cambios en la web: sincronizando")
+                syncNow()
+            }
+        } catch (e: Exception) {
+            // sin internet: ya lo intentara en la siguiente vuelta
+        }
     }
 
     fun requestSync() { exec.execute { syncNow() } }

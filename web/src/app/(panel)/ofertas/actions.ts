@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { requireSection } from "@/lib/auth";
 import { query, tx } from "@/lib/db";
 import { setQtyDiscount } from "@/lib/discount";
+import { changed } from "@/lib/changed";
 
 export async function saveOffer(form: FormData) {
   await requireSection("ofertas");
@@ -53,6 +54,7 @@ export async function saveOffer(form: FormData) {
   } catch (e) {
     redirect(`${back}?error=${encodeURIComponent((e as Error).message)}`);
   }
+  changed();
   revalidatePath("/ofertas");
   redirect(`/ofertas?ok=${newId}`);
 }
@@ -60,6 +62,7 @@ export async function saveOffer(form: FormData) {
 export async function deleteOffer(form: FormData) {
   await requireSection("ofertas");
   await query("DELETE FROM offers WHERE id = $1", [Number(form.get("id"))]);
+  changed();
   revalidatePath("/ofertas");
   redirect("/ofertas");
 }
@@ -70,6 +73,7 @@ export async function saveQtyDiscount(form: FormData) {
     .map((i) => ({ min: Number(form.get(`min${i}`)), pct: Number(String(form.get(`pct${i}`) ?? "").replace(",", ".")) }))
     .filter((t) => t.min >= 2 && t.pct > 0);
   await setQtyDiscount({ enabled: form.get("enabled") === "on", tiers });
+  changed();
   revalidatePath("/ofertas");
   redirect("/ofertas?ok=descuento");
 }
