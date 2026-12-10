@@ -64,7 +64,27 @@ private fun priceWithOffers(cart: Map<Int, Int>, unitPrice: (Int) -> Double, off
  * Reparte el precio de cada oferta entre sus productos segun su precio suelto (la suma cuadra al centimo).
  * Coge primero los carriles con mas stock. Devuelve null si no hay stock suficiente.
  */
-fun buildLines(catalog: Catalog, cart: Map<Int, Int>, directOffer: COffer? = null): Pair<List<OrderLine>, Double>? {
+/**
+ * Precio de toda la cesta: packs metidos a mano (a su precio) + productos sueltos
+ * (con ofertas automaticas y, si no hay packs, el descuento por cantidad).
+ */
+fun priceAll(catalog: Catalog, cart: Map<Int, Int>, packs: Map<COffer, Int>): CartPrice {
+    val unit = { pid: Int -> catalog.product(pid)?.price ?: 0.0 }
+    val loose = priceCart(cart, unit, catalog.offers, if (packs.isEmpty()) catalog.qtyDiscount else null)
+    if (packs.isEmpty()) return loose
+    val packTotal = packs.entries.sumOf { (o, n) -> o.price * n }
+    val packRegular = packs.entries.sumOf { (o, n) -> o.items.entries.sumOf { (pid, q) -> unit(pid) * q } * n }
+    val applied = loose.applied.toMutableMap()
+    packs.forEach { (o, n) -> applied[o] = (applied[o] ?: 0) + n }
+    return CartPrice(round2(loose.total + packTotal), round2(loose.regular + packRegular), applied, 0.0)
+}
+
+fun buildLines(
+    catalog: Catalog,
+    cart: Map<Int, Int>,
+    directOffer: COffer? = null,
+    packs: Map<COffer, Int> = emptyMap()
+): Pair<List<OrderLine>, Double>? {
     val stock = catalog.lanes.filter { it.enabled }.associate { it.lane to it.stock }.toMutableMap()
     fun take(pid: Int): Int? {
         val lane = catalog.lanes.filter { it.enabled && it.product.id == pid && (stock[it.lane] ?: 0) > 0 }
@@ -91,8 +111,9 @@ fun buildLines(catalog: Catalog, cart: Map<Int, Int>, directOffer: COffer? = nul
     }
 
     if (directOffer != null && !addOffer(directOffer)) return null
-    // Con un pack comprado directamente no se aplica el descuento por cantidad
-    val price = priceCart(cart, unit, catalog.offers, if (directOffer == null) catalog.qtyDiscount else null)
+    for ((o, n) in packs) repeat(n) { if (!addOffer(o)) return null }
+    // Con packs no se aplica el descuento por cantidad (no acumulable)
+    val price = priceCart(cart, unit, catalog.offers, if (directOffer == null && packs.isEmpty()) catalog.qtyDiscount else null)
     val left = cart.filterValues { it > 0 }.toMutableMap()
     for ((o, n) in price.applied) {
         repeat(n) {

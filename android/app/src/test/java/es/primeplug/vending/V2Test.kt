@@ -91,6 +91,22 @@ class V2Test {
         assertEquals(13.5, lines.sumOf { it.price }, 0.001)
     }
 
+    @Test fun packs_en_la_cesta() {
+        val c = Catalog.parse(json)
+        val pack8 = c.offers.first { it.id == 8 } // Palitos + Oxbar = 15 (no automatico)
+        val packs = mapOf(pack8 to 1)
+        val price = es.primeplug.vending.core.priceAll(c, mapOf(1 to 1), packs)
+        assertEquals(20.0, price.total, 0.001) // 15 del pack + 5 de unos palitos sueltos
+        val (lines, total) = buildLines(c, mapOf(1 to 1), null, packs)!!
+        assertEquals(20.0, total, 0.001)
+        assertEquals(3, lines.size)
+        assertEquals(2, lines.count { it.offerId == 8 })
+        // sin stock: 2 packs necesitan 2 palitos + 1 suelto = 3 (hay 3) y 2 Oxbar (hay 3) -> cabe
+        assertNotNull(buildLines(c, mapOf(1 to 1), null, mapOf(pack8 to 2)))
+        // 3 packs + 1 suelto = 4 palitos (solo hay 3) -> no cabe
+        assertNull(buildLines(c, mapOf(1 to 1), null, mapOf(pack8 to 3)))
+    }
+
     @Test fun lineas_reparten_precio_y_carriles() {
         val c = Catalog.parse(json)
         val (lines, total) = buildLines(c, mapOf(4 to 3))!!
