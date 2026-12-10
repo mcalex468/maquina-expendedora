@@ -72,6 +72,25 @@ class V2Test {
         assertEquals(17.0, priceCart(mapOf(4 to 1, 1 to 1), unit, c.offers).total, 0.001)
     }
 
+    @Test fun descuento_por_cantidad_no_acumulable() {
+        val c = Catalog.parse(json.replace("\"ads\":", "\"qtyDiscount\":{\"enabled\":true,\"tiers\":[{\"min\":2,\"pct\":5},{\"min\":3,\"pct\":10}]},\"ads\":"))
+        val unit = { pid: Int -> c.product(pid)!!.price }
+        // 2 productos sueltos: -5 %
+        val two = priceCart(mapOf(1 to 1, 4 to 1), unit, c.offers, c.qtyDiscount)
+        assertEquals(16.15, two.total, 0.001)
+        assertEquals(5.0, two.qtyPct, 0.001)
+        // 2 Oxbar: la oferta (20) gana al -5 % (22.80)
+        val pack = priceCart(mapOf(4 to 2), unit, c.offers, c.qtyDiscount)
+        assertEquals(20.0, pack.total, 0.001)
+        assertEquals(0.0, pack.qtyPct, 0.001)
+        // 3 Oxbar: oferta+1 = 32 ; -10 % = 32.40 -> sigue ganando la oferta
+        assertEquals(32.0, priceCart(mapOf(4 to 3), unit, c.offers, c.qtyDiscount).total, 0.001)
+        // 3 palitos: -10 %
+        val (lines, total) = buildLines(c, mapOf(1 to 3))!!
+        assertEquals(13.5, total, 0.001)
+        assertEquals(13.5, lines.sumOf { it.price }, 0.001)
+    }
+
     @Test fun lineas_reparten_precio_y_carriles() {
         val c = Catalog.parse(json)
         val (lines, total) = buildLines(c, mapOf(4 to 3))!!
