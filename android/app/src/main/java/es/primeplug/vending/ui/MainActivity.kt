@@ -134,7 +134,8 @@ class MainActivity : Activity() {
         box.addView(label(p.name + (subtitle?.let { " · $it" } ?: ""), 22f, pal.muted).apply { setPadding(0, dp(6), 0, dp(20)) })
         for ((lane, left) in opts) {
             val ok = left > 0
-            val b = pill(if (ok) lane.variant else "${lane.variant} · agotado", if (ok) pal.surface else mix(pal.surface, pal.background, 0.5f),
+            val name = catalog.laneLabel(lane)
+            val b = pill(if (ok) name else "$name · agotado", if (ok) pal.surface else mix(pal.surface, pal.background, 0.5f),
                 if (ok) pal.text else pal.muted, 26f)
             b.setPadding(dp(28), dp(26), dp(28), dp(26))
             if (ok) b.setOnClickListener {
@@ -824,7 +825,7 @@ class MainActivity : Activity() {
     /** "Sabores: Fresa, Mango" con lo elegido para ese producto. */
     private fun flavours(pid: Int): String? {
         val l = prefs[pid] ?: return null
-        val names = l.map { ln -> if (ln == ANY_LANE) "Sorpresa" else catalog.lanes.firstOrNull { it.lane == ln }?.variant ?: "?" }
+        val names = l.map { ln -> if (ln == ANY_LANE) "Sorpresa" else catalog.lanes.firstOrNull { it.lane == ln }?.let { catalog.laneLabel(it) } ?: "?" }
         return if (names.isEmpty()) null else "Sabor: " + names.groupingBy { it }.eachCount().entries.joinToString(", ") { (n, c) -> if (c > 1) "$c × $n" else n }
     }
 
@@ -951,7 +952,7 @@ class MainActivity : Activity() {
             col.addView(label("Sabor", 18f, pal.muted, bold = true).apply { setPadding(0, dp(20), 0, dp(8)) })
             val chips = LinearLayout(this)
             chips.orientation = LinearLayout.HORIZONTAL
-            val all = listOf<Pair<Int, String>>(ANY_LANE to "Sorpresa") + vopts.filter { it.second > 0 }.map { it.first.lane to it.first.variant }
+            val all = listOf<Pair<Int, String>>(ANY_LANE to "Sorpresa") + vopts.filter { it.second > 0 }.map { it.first.lane to catalog.laneLabel(it.first) }
             val views = mutableListOf<TextView>()
             fun paint() = views.forEachIndexed { i, v ->
                 val sel = all[i].first == chosen

@@ -257,7 +257,7 @@ function LaneEditor({
             <label className="label">Sabor o variante (opcional)</label>
             <input className="input" value={variant} onChange={(e) => setVariant(e.target.value)} placeholder="Fresa, Mango, Menta…" maxLength={40} />
             <p className="mt-1.5 text-[12px] text-ink-4">
-              Si el mismo producto está en varios carriles con sabores distintos, el cliente podrá elegir el suyo (también dentro de los packs).
+              Si el mismo producto está en varios carriles, el cliente elige el carril por este nombre (también en los packs). Si lo dejas vacío, verá «Carril 301».
             </p>
           </div>
         )}

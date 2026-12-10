@@ -113,7 +113,9 @@ class V2Test {
             .replace("\"lane\":303,\"enabled\":true,\"capacity\":9,\"stock\":2,", "\"lane\":303,\"enabled\":true,\"capacity\":9,\"stock\":2,\"variant\":\"Fresa\",")
         val c = Catalog.parse(j)
         assertEquals(listOf(203, 303), c.variantLanes(4).map { it.lane })
-        assertTrue(c.variantLanes(1).isEmpty())
+        assertTrue(c.variantLanes(1).isEmpty()) // palitos: un solo carril
+        assertEquals("Mango", c.laneLabel(c.variantLanes(4)[0]))
+        assertEquals("Carril 101", c.laneLabel(c.lanes.first { it.lane == 101 }))
         // quiere Mango: sale del 203 aunque el 303 tenga mas
         val (l1, _) = buildLines(c, mapOf(4 to 1), prefs = mapOf(4 to listOf(203)))!!
         assertEquals(listOf(203), l1.map { it.lane })

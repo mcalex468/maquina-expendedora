@@ -164,11 +164,17 @@ data class Catalog(
 
     fun product(id: Int): CProduct? = lanes.firstOrNull { it.product.id == id }?.product
 
-    /** Carriles con sabor de un producto (solo si hay al menos 2 sabores distintos: si no, no hay nada que elegir). */
+    /**
+     * Carriles entre los que el cliente elige cuando un producto esta en 2 o mas carriles
+     * (cada carril = un sabor). Vacio si el producto esta en un solo carril.
+     */
     fun variantLanes(productId: Int): List<CLane> {
-        val ls = lanes.filter { it.enabled && it.product.id == productId && it.variant.isNotBlank() }
-        return if (ls.map { it.variant.lowercase() }.distinct().size >= 2) ls else emptyList()
+        val ls = lanes.filter { it.enabled && it.product.id == productId }
+        return if (ls.size >= 2) ls else emptyList()
     }
+
+    /** Nombre del carril para el cliente: el sabor escrito en la web o "Carril 301". */
+    fun laneLabel(l: CLane): String = l.variant.ifBlank { "Carril ${l.lane}" }
 
     /** Ofertas que se pueden vender ahora (todos sus productos visibles y con stock). */
     fun availableOffers(today: Int = todayIndex()): List<COffer> =
