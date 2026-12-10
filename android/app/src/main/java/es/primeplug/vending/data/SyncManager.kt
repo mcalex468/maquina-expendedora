@@ -108,7 +108,7 @@ class SyncManager(
             for (r in results) {
                 val lane = c.lanes.firstOrNull { it.lane == r.line.lane } ?: continue
                 if (r.result.name == "OK") lane.stock = maxOf(0, lane.stock - 1)
-                if (r.laneEmpty) lane.stock = 0
+                // si no cayo NO se pone a 0: puede estar atascado; se revisa y se corrige en la web
             }
             notifyListeners(c)
         }

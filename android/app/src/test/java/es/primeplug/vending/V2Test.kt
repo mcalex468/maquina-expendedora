@@ -200,6 +200,15 @@ class V2Test {
         assertTrue(r.toRefund.single().laneEmpty)
     }
 
+    @Test fun sin_exigir_sensor_una_venta_ok_no_vacia_el_carril() {
+        val c = Catalog.parse(json)
+        val (lines, total) = buildLines(c, mapOf(1 to 1))!!
+        // la placa responde drop=0 (sensor sin ver caida) pero no exigimos sensor
+        val r = OrderRunner(FakeMotor(emptySet()), FakeMdb(true), log, motorTimeoutS = 1, requireDrop = false).run(lines, total)
+        assertEquals(SaleResult.OK, r.result)
+        assertFalse(r.lines.single().laneEmpty)
+    }
+
     @Test fun pedido_sin_entregar_anula_cobro() {
         val c = Catalog.parse(json)
         val (lines, total) = buildLines(c, mapOf(1 to 2))!!

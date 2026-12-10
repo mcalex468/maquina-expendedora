@@ -72,7 +72,8 @@ class OrderRunner(
                 it.isDeliverResult && (it.tray == null || it.tray == tray)
             } else null
             dropped[i] = res != null && res.symbol == Motor.SYM_OK && (res.drop == 1 || !requireDrop)
-            empty[i] = res != null && res.symbol == Motor.SYM_OK && res.drop == 0
+            // "carril vacio" solo si NO se dio por entregado (si no se exige el sensor, drop=0 no significa vacio)
+            empty[i] = !dropped[i] && res != null && res.symbol == Motor.SYM_OK && res.drop == 0
             log.log("VENTA", "Carril ${l.lane}: " + when {
                 dropped[i] -> "entregado"
                 !sent -> "placa de motores desconectada"

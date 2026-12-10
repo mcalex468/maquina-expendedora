@@ -98,9 +98,8 @@ export async function POST(req: NextRequest) {
             [machine.id, lane]
           );
         }
-        if (s.laneEmpty) {
-          await c.query("UPDATE lanes SET stock = 0, updated_at = now() WHERE machine_id = $1 AND lane = $2", [machine.id, lane]);
-        }
+        // Si no cayo NO se pone el stock a 0: puede ser un atasco. La venta queda en Pedidos como fallida
+        // y el reponedor revisa el carril y corrige el stock si hace falta.
       }
     }
     await c.query("UPDATE machines SET last_seen = now(), status = $2 WHERE id = $1", [

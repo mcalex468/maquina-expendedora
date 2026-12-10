@@ -1390,7 +1390,7 @@ class MainActivity : Activity() {
             for (l in out.lines) {
                 val p = Machine.store.products.firstOrNull { it.lane == l.line.lane } ?: continue
                 if (l.result == SaleResult.OK) p.stock = maxOf(0, p.stock - 1)
-                if (l.laneEmpty) p.stock = 0
+                // si no cayo no se toca el stock (puede estar atascado)
             }
             Machine.store.saveProducts()
         }
