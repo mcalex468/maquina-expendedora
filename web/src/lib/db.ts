@@ -220,6 +220,9 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 CREATE INDEX IF NOT EXISTS login_attempts_email_idx ON login_attempts (email, created_at);
 CREATE INDEX IF NOT EXISTS login_attempts_ip_idx ON login_attempts (ip, created_at);
 
+-- Anuncios: donde salen (pantalla completa en reposo, banner de arriba o los dos)
+ALTER TABLE ads ADD COLUMN IF NOT EXISTS slot text NOT NULL DEFAULT 'ambos';
+
 -- Tira LED de la maquina (encendido, efecto, brillo y horario)
 ALTER TABLE machines ADD COLUMN IF NOT EXISTS lights jsonb NOT NULL DEFAULT '{}'::jsonb;
 `;

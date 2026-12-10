@@ -22,7 +22,7 @@ export default async function AppVisualPage({ searchParams }: { searchParams: Pr
   const [lanes, cats, firstAd] = await Promise.all([
     getLanes(machine.id),
     categories(),
-    query<{ url: string; kind: string }>("SELECT url, kind FROM ads WHERE active ORDER BY sort, id LIMIT 1"),
+    query<{ url: string; kind: string; slot: string }>("SELECT url, kind, slot FROM ads WHERE active ORDER BY sort, id LIMIT 12"),
   ]);
   const products = lanes
     .filter((l) => l.product_id && l.enabled)
@@ -50,7 +50,7 @@ export default async function AppVisualPage({ searchParams }: { searchParams: Pr
         initial={readVisual(machine.ui)}
         products={products}
         categories={cats.map((c) => c.name)}
-        ad={firstAd[0] ?? null}
+        ads={firstAd}
         blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
       />
     </>

@@ -137,8 +137,8 @@ export async function POST(req: NextRequest) {
       [machine.id]
     ),
     query<{ id: number; name: string; sort: number }>("SELECT id, name, sort FROM categories ORDER BY sort, name"),
-    query<{ id: number; kind: string; url: string; duration_s: number }>(
-      "SELECT id, kind, url, duration_s FROM ads WHERE active ORDER BY sort, id"
+    query<{ id: number; kind: string; url: string; duration_s: number; slot: string }>(
+      "SELECT id, kind, url, duration_s, slot FROM ads WHERE active ORDER BY sort, id"
     ),
     query<{ id: number; name: string; description: string; price: string; image_url: string; auto_apply: boolean }>(
       "SELECT id, name, description, price::text, image_url, auto_apply FROM offers WHERE active ORDER BY sort, id"
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
     lights: readLights(machine.lights),
     qtyDiscount: await getQtyDiscount(),
     themes: { day: themeByKey(visual.theme), night: themeByKey(visual.nightTheme) },
-    ads: ads.map((a) => ({ id: a.id, kind: a.kind, url: a.url, durationS: a.duration_s })),
+    ads: ads.map((a) => ({ id: a.id, kind: a.kind, url: a.url, durationS: a.duration_s, slot: a.slot })),
     offers: offers.map((o) => ({
       id: o.id,
       name: o.name,

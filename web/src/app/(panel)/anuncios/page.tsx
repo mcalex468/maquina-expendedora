@@ -8,7 +8,7 @@ import { AdsManager, type Ad } from "./AdsManager";
 export default async function AnunciosPage() {
   await requireSection("anuncios");
   const [ads, ms] = await Promise.all([
-    query<Ad>("SELECT id, kind, url, title, duration_s, active FROM ads ORDER BY sort, id"),
+    query<Ad>("SELECT id, kind, url, title, duration_s, active, slot FROM ads ORDER BY sort, id"),
     machines(),
   ]);
   const idle = ms[0] ? readVisual(ms[0].ui).idleSeconds : 45;

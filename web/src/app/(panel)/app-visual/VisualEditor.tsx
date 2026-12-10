@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Moon, Sun, AtSign, Globe, Star } from "lucide-react";
+import { ShoppingCart } from "lucide-react";
 import { LAYOUTS, THEMES, themeByKey, type AppVisual } from "@/lib/themes";
 import { euros } from "@/lib/format";
 import { Uploader } from "@/components/Uploader";
@@ -14,14 +14,14 @@ export function VisualEditor({
   initial,
   products,
   categories,
-  ad,
+  ads,
   blobEnabled,
 }: {
   machineId: number;
   initial: AppVisual;
   products: PP[];
   categories: string[];
-  ad: { url: string; kind: string } | null;
+  ads: { url: string; kind: string; slot: string }[];
   blobEnabled: boolean;
 }) {
   const [v, setV] = useState<AppVisual>(initial);
@@ -89,7 +89,7 @@ export function VisualEditor({
             <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
               <span>
                 Pestañas de categorías
-                <span className="block text-[12px] text-ink-4">Packs, Vapes, Fiesta…</span>
+                <span className="block text-[12px] text-ink-4">Todo, Packs, Vapers, Fiesta…</span>
               </span>
               <input
                 type="checkbox"
@@ -181,10 +181,12 @@ export function VisualEditor({
           <div>
             <h2 className="text-[17px] font-semibold">Logo e imágenes</h2>
 
-            <p className="text-[13px] text-ink-3">El logo sale arriba centrado; la imagen del pie, abajo a la izquierda.</p>
+            <p className="text-[13px] text-ink-3">
+              Arriba va el banner de anuncios (si no hay, sale el logo). Abajo: imagen del pie a la izquierda, logo en el centro y QR a la derecha.
+            </p>
           </div>
           <ImageField
-            label="Logo (arriba, centrado)"
+            label="Logo (pie, en el centro)"
             hint="PNG con fondo transparente, unos 600 × 200 px"
             value={v.logoUrl}
             onChange={(u) => set("logoUrl", u)}
@@ -203,10 +205,6 @@ export function VisualEditor({
           <h2 className="mb-4 text-[17px] font-semibold">Textos y enlaces</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="label">Mensaje de bienvenida (si no hay logo)</label>
-              <input className="input" value={v.welcome} onChange={(e) => set("welcome", e.target.value)} />
-            </div>
-            <div className="sm:col-span-2">
               <label className="label">Texto del pie</label>
               <input
                 className="input"
@@ -224,8 +222,28 @@ export function VisualEditor({
               <input className="input" value={v.website} onChange={(e) => set("website", e.target.value)} placeholder="https://primeplug.es" />
             </div>
             <div className="sm:col-span-2">
-              <label className="label">Enlace para dejar reseña (se muestra como código QR)</label>
-              <input className="input" value={v.reviews} onChange={(e) => set("reviews", e.target.value)} placeholder="https://g.page/r/…" />
+              <label className="label">Enlace del código QR (abajo a la derecha)</label>
+              <input
+                className="input"
+                value={v.reviews}
+                onChange={(e) => set("reviews", e.target.value)}
+                placeholder="https://linktr.ee/primeplug · Instagram · reseñas de Google"
+              />
+            </div>
+            <div>
+              <label className="label">Texto bajo el QR</label>
+              <input className="input" value={v.qrLabel} onChange={(e) => set("qrLabel", e.target.value)} placeholder="Síguenos" />
+            </div>
+            <div>
+              <label className="label">Segundos de cada anuncio del banner</label>
+              <input
+                type="number"
+                min={3}
+                max={60}
+                className="input"
+                value={v.bannerSeconds}
+                onChange={(e) => set("bannerSeconds", Number(e.target.value))}
+              />
             </div>
             <div>
               <label className="label">Segundos sin tocar hasta mostrar anuncios</label>
@@ -286,7 +304,7 @@ export function VisualEditor({
             ))}
           </div>
         </div>
-        <Preview v={v} night={night} setNight={setNight} products={products} categories={categories} screen={screen} ad={ad} />
+        <Preview v={v} night={night} setNight={setNight} products={products} categories={categories} screen={screen} ads={ads} />
       </div>
     </div>
   );
@@ -345,7 +363,7 @@ function Preview({
   products,
   categories,
   screen,
-  ad,
+  ads,
 }: {
   v: AppVisual;
   night: boolean;
@@ -353,59 +371,87 @@ function Preview({
   products: PP[];
   categories: string[];
   screen: "venta" | "reposo";
-  ad: { url: string; kind: string } | null;
+  ads: { url: string; kind: string; slot: string }[];
 }) {
   const t = themeByKey(night && v.allowNightToggle ? v.nightTheme : v.theme).colors;
   const list = products.length
     ? products
-    : [
-        { name: "Producto de ejemplo", price: 5, image: "", soldOut: false },
-        { name: "Otro producto", price: 20, image: "", soldOut: false },
-        { name: "Tercer producto", price: 24, image: "", soldOut: true },
-      ];
+    : Array.from({ length: 6 }, (_, i) => ({ name: `Producto ${i + 1}`, price: 2.5 + i, image: "", soldOut: i === 4 }));
+  const banners = ads.filter((a) => a.slot !== "pantalla");
+  const full = ads.find((a) => a.slot !== "banner") ?? null;
+  const [bi, setBi] = useState(0);
+  useEffect(() => {
+    if (banners.length < 2) return;
+    const id = setInterval(() => setBi((i) => (i + 1) % banners.length), v.bannerSeconds * 1000);
+    return () => clearInterval(id);
+  }, [banners.length, v.bannerSeconds]);
+  const banner = banners.length ? banners[bi % banners.length] : null;
 
   return (
     <div className="mx-auto w-[300px] rounded-[38px] bg-ink p-2.5 shadow-lift">
       <div className="relative flex aspect-[9/16] flex-col overflow-hidden rounded-[30px]" style={{ background: t.background, color: t.text }}>
         {screen === "reposo" ? (
-          ad ? (
-            ad.kind === "video" ? (
-              <video src={ad.url} className="h-full w-full object-cover" muted loop autoPlay playsInline />
+          full ? (
+            full.kind === "video" ? (
+              <video src={full.url} className="h-full w-full object-cover" muted loop autoPlay playsInline />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={ad.url} alt="" className="h-full w-full object-cover" />
+              <img src={full.url} alt="" className="h-full w-full object-cover" />
             )
           ) : (
             <div className="m-auto px-6 text-center text-[12px]" style={{ color: t.muted }}>
-              Aquí rotarán tus anuncios cuando nadie toque la pantalla. Súbelos en la sección Anuncios.
+              Aquí rotarán tus anuncios de pantalla completa cuando nadie toque la pantalla.
             </div>
           )
         ) : (
           <>
-            {/* cabecera */}
-            <div className="relative flex items-center justify-center px-4 pb-2 pt-5">
-              {v.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={v.logoUrl} alt="" className="h-8 max-w-[60%] object-contain" />
-              ) : (
-                <span className="text-[15px] font-bold tracking-wide">{v.welcome || "PRIMEPLUG"}</span>
+            {/* barra de arriba: dia/noche y cesta */}
+            <div className="flex items-center justify-between px-3 pt-3">
+              {v.allowNightToggle ? <MiniSwitch night={night} onClick={() => setNight(!night)} /> : <span />}
+              {v.allowCart && (
+                <span className="relative flex h-7 w-7 items-center justify-center rounded-full" style={{ background: t.surface }}>
+                  <ShoppingCart size={13} />
+                  <span
+                    className="absolute -right-1 -top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full text-[7px] font-bold"
+                    style={{ background: t.button, color: t.buttonText }}
+                  >
+                    2
+                  </span>
+                </span>
               )}
-              {v.allowNightToggle && (
-                <button
-                  onClick={() => setNight(!night)}
-                  className="absolute right-4 flex h-7 w-7 items-center justify-center rounded-full"
-                  style={{ background: t.surface, color: t.muted }}
-                  title="Día / noche"
-                >
-                  {night ? <Sun size={14} /> : <Moon size={14} />}
-                </button>
-              )}
+            </div>
+            {/* banner de anuncios (o logo si no hay) */}
+            <div className="px-3 pt-2">
+              <div className="relative aspect-[5/2] overflow-hidden rounded-2xl" style={{ background: t.surface }}>
+                {banner ? (
+                  banner.kind === "video" ? (
+                    <video key={banner.url} src={banner.url} className="pp-show h-full w-full object-cover" muted loop autoPlay playsInline />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={banner.url} src={banner.url} alt="" className="pp-show h-full w-full object-cover" />
+                  )
+                ) : v.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={v.logoUrl} alt="" className="m-auto h-full max-w-[70%] object-contain p-4" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-[10px]" style={{ color: t.muted }}>
+                    Banner de anuncios
+                  </div>
+                )}
+                {banners.length > 1 && (
+                  <div className="absolute bottom-1.5 left-0 right-0 flex justify-center gap-1">
+                    {banners.map((_, j) => (
+                      <span key={j} className="h-1 rounded-full bg-white transition-all" style={{ width: j === bi % banners.length ? 10 : 4, opacity: j === bi % banners.length ? 1 : 0.5 }} />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* categorias */}
             {v.showCategories && (
-              <div className="flex gap-1.5 overflow-hidden px-4 py-2">
-                {["Todo", ...categories.slice(0, 4)].map((c, i) => (
+              <div className="flex gap-1.5 overflow-hidden px-3 py-2">
+                {["Todo", "Ofertas", ...categories.filter((c) => c !== "Packs").slice(0, 3)].map((c, i) => (
                   <span
                     key={c}
                     className="shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold"
@@ -417,37 +463,41 @@ function Preview({
               </div>
             )}
 
-            {/* productos */}
-            <Products v={v} t={t} list={list} categories={categories} />
+            <Products v={v} t={t} list={list} />
 
-            {/* pie */}
-            <div className="flex items-end justify-between gap-2 px-4 pb-4 pt-2">
+            {/* pie: imagen | logo + texto | QR */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-3 pt-2">
               <div className="min-w-0">
                 {v.footerImageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={v.footerImageUrl} alt="" className="mb-1 h-6 max-w-[110px] object-contain object-left" />
-                )}
-                {v.footer && (
-                  <div className="text-[8px] leading-tight" style={{ color: t.muted }}>
-                    {v.footer}
-                  </div>
+                  <img src={v.footerImageUrl} alt="" className="h-7 max-w-full object-contain object-left" />
                 )}
               </div>
-              <div className="flex shrink-0 flex-col items-end gap-0.5 text-[8px]" style={{ color: t.muted }}>
-                {v.instagram && (
-                  <span className="flex items-center gap-1">
-                    <AtSign size={9} /> {v.instagram}
+              <div className="flex max-w-[110px] flex-col items-center text-center">
+                {v.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={v.logoUrl} alt="" className="h-4 max-w-full object-contain" />
+                ) : (
+                  <span className="text-[10px] font-bold tracking-wide">PRIMEPLUG</span>
+                )}
+                {(v.footer || v.instagram) && (
+                  <span className="mt-0.5 text-[7px] leading-tight" style={{ color: t.muted }}>
+                    {v.footer || v.instagram}
                   </span>
                 )}
-                {v.website && (
-                  <span className="flex items-center gap-1">
-                    <Globe size={9} /> {v.website.replace(/^https?:\/\//, "")}
-                  </span>
-                )}
+              </div>
+              <div className="flex flex-col items-end">
                 {v.reviews && (
-                  <span className="flex items-center gap-1">
-                    <Star size={9} /> Déjanos tu reseña
-                  </span>
+                  <>
+                    <span className="grid h-9 w-9 grid-cols-5 gap-[1px] rounded bg-white p-[3px]">
+                      {Array.from({ length: 25 }, (_, i) => (
+                        <span key={i} className={(i * 7) % 3 ? "bg-black" : "bg-white"} />
+                      ))}
+                    </span>
+                    <span className="mt-0.5 text-[7px]" style={{ color: t.muted }}>
+                      {v.qrLabel}
+                    </span>
+                  </>
                 )}
               </div>
             </div>
@@ -458,38 +508,61 @@ function Preview({
   );
 }
 
+/** Interruptor dia/noche como en la maquina: paisaje de dia o de noche con la bola deslizandose. */
+function MiniSwitch({ night, onClick }: { night: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Día / noche"
+      className="relative h-6 w-12 overflow-hidden rounded-full transition-colors duration-300"
+      style={{ background: night ? "linear-gradient(135deg,#3b2a8c,#1b1446)" : "linear-gradient(135deg,#a8ecd8,#5fc6b8)" }}
+    >
+      {night ? (
+        <>
+          <span className="absolute left-2 top-1 h-[2px] w-[2px] rounded-full bg-white" />
+          <span className="absolute left-4 top-3 h-[2px] w-[2px] rounded-full bg-white/80" />
+          <span className="absolute bottom-0 left-0 h-2 w-8 rounded-t-full bg-[#2c2475]" />
+        </>
+      ) : (
+        <>
+          <span className="absolute bottom-0 right-1 h-2.5 w-6 rounded-t-full bg-[#2f8f6f]" />
+          <span className="absolute right-4 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ffd34d]" />
+        </>
+      )}
+      <span
+        className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-300"
+        style={{ left: night ? 26 : 2 }}
+      />
+    </button>
+  );
+}
+
 const SPEED = { lento: 1.6, normal: 1, rapido: 0.6 } as const;
 type Colors = ReturnType<typeof themeByKey>["colors"];
 
-function Card({ p, t, wide }: { p: PP; t: Colors; wide?: boolean }) {
+function Card({ p, t, big }: { p: PP; t: Colors; big?: boolean }) {
   return (
-    <div className={`flex shrink-0 flex-col rounded-2xl p-2 ${wide ? "w-[150px]" : ""} ${p.soldOut ? "opacity-40" : ""}`} style={{ background: t.surface }}>
-      <div className="mb-1.5 aspect-square overflow-hidden rounded-xl" style={{ background: t.background }}>
+    <div className={`flex h-full flex-col rounded-xl p-1.5 ${p.soldOut ? "opacity-40" : ""}`} style={{ background: t.surface }}>
+      <div className="mb-1 aspect-square overflow-hidden rounded-lg bg-white">
         {p.image && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.image} alt="" className="h-full w-full object-cover" />
+          <img src={p.image} alt="" className="h-full w-full object-contain p-1" />
         )}
       </div>
-      <div className="line-clamp-2 text-[9px] font-semibold leading-tight">{p.name}</div>
-      <div className="mt-auto pt-1 text-[12px] font-bold" style={{ color: t.accent }}>
+      <div className={`line-clamp-2 font-semibold leading-tight ${big ? "text-[11px]" : "text-[8px]"}`}>{p.name}</div>
+      <div className={`mt-auto pt-0.5 font-bold ${big ? "text-[15px]" : "text-[10px]"}`} style={{ color: t.accent }}>
         {p.soldOut ? "Agotado" : euros(p.price)}
       </div>
     </div>
   );
 }
 
-function Products({ v, t, list, categories }: { v: AppVisual; t: Colors; list: PP[]; categories: string[] }) {
-  const [idx, setIdx] = useState(0);
+function Products({ v, t, list }: { v: AppVisual; t: Colors; list: PP[] }) {
   const k = SPEED[v.moveSpeed];
-  useEffect(() => {
-    if (v.layout !== "escaparate" || !v.autoMove) return;
-    const id = setInterval(() => setIdx((i) => (i + 1) % list.length), 2800 * k);
-    return () => clearInterval(id);
-  }, [v.layout, v.autoMove, k, list.length]);
-
   // lista repetida para que el desplazamiento continuo no se corte
   const repeat = (l: PP[]) => {
-    const half = Array.from({ length: Math.max(1, Math.ceil(4 / l.length)) }, () => l).flat();
+    const half = Array.from({ length: Math.max(1, Math.ceil(5 / l.length)) }, () => l).flat();
     return [...half, ...half];
   };
   const anim = (dur: number, rev = false) =>
@@ -497,59 +570,21 @@ function Products({ v, t, list, categories }: { v: AppVisual; t: Colors; list: P
       ? { className: rev ? "pp-marquee-rev" : "pp-marquee", style: { ["--pp-speed" as string]: `${dur * k}s` } as React.CSSProperties }
       : { className: "", style: {} as React.CSSProperties };
 
-  if (v.layout === "escaparate") {
-    const i = idx % list.length;
-    const p = list[i];
+  if (v.layout === "dosfilas") {
+    const half = Math.ceil(list.length / 2);
+    const rows = [list.slice(0, half), list.slice(half).length ? list.slice(half) : list];
     return (
-      <div className="flex flex-1 flex-col px-4 py-2">
-        <div key={i} className="pp-show flex flex-1 flex-col rounded-3xl p-3" style={{ background: t.surface }}>
-          <div className="flex-1 overflow-hidden rounded-2xl" style={{ background: t.background }}>
-            {p.image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.image} alt="" className="h-full w-full object-cover" />
-            )}
-          </div>
-          <div className="mt-2 text-[13px] font-semibold">{p.name}</div>
-          <div className="flex items-center justify-between">
-            <span className="text-[18px] font-bold" style={{ color: t.accent }}>
-              {euros(p.price)}
-            </span>
-            <span className="rounded-full px-3 py-1 text-[9px] font-semibold" style={{ background: t.button, color: t.buttonText }}>
-              Comprar
-            </span>
-          </div>
-        </div>
-        <div className="mt-2 flex justify-center gap-1">
-          {list.map((_, j) => (
-            <span
-              key={j}
-              className="h-1 rounded-full transition-all"
-              style={{ width: j === i ? 14 : 4, background: j === i ? t.accent : t.muted }}
-            />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (v.layout === "filas") {
-    const names = categories.length ? categories.slice(0, 3) : ["Packs", "Vapes", "Fiesta"];
-    return (
-      <div className="flex-1 space-y-2 overflow-hidden py-2">
-        {names.map((c, r) => {
-          const shifted = list.slice(r % list.length).concat(list.slice(0, r % list.length));
-          const a = anim(16 + r * 5, r % 2 === 1);
+      <div className="flex flex-1 flex-col justify-center gap-2 overflow-hidden py-1">
+        {rows.map((r, i) => {
+          const a = anim(14 + i * 4, i === 1);
           return (
-            <div key={c}>
-              <div className="px-4 pb-1 text-[10px] font-semibold">{c}</div>
-              <div className="overflow-hidden pl-4">
-                <div className={`flex w-max gap-2 ${a.className}`} style={a.style}>
-                  {(v.autoMove ? repeat(shifted) : shifted).map((p, j) => (
-                    <div key={j} className="w-[78px]">
-                      <Card p={p} t={t} />
-                    </div>
-                  ))}
-                </div>
+            <div key={i} className="overflow-hidden pl-3">
+              <div className={`flex w-max gap-1.5 ${a.className}`} style={a.style}>
+                {(v.autoMove ? repeat(r) : r).map((p, j) => (
+                  <div key={j} className="w-[80px]">
+                    <Card p={p} t={t} />
+                  </div>
+                ))}
               </div>
             </div>
           );
@@ -558,13 +593,14 @@ function Products({ v, t, list, categories }: { v: AppVisual; t: Colors; list: P
     );
   }
 
-  if (v.layout === "cuadricula") {
+  if (v.layout === "fila") {
+    const a = anim(20);
     return (
-      <div className="flex-1 overflow-hidden px-4 py-2">
-        <div className="grid grid-cols-2 content-start gap-2">
-          {list.slice(0, 6).map((p, i) => (
-            <div key={`${i}-${v.autoMove}`} className={v.autoMove ? "pp-show" : ""} style={v.autoMove ? { animationDelay: `${i * 0.12}s` } : undefined}>
-              <Card p={p} t={t} />
+      <div className="flex flex-1 flex-col justify-center overflow-hidden py-1 pl-3">
+        <div className={`flex w-max gap-2 ${a.className}`} style={a.style}>
+          {(v.autoMove ? repeat(list) : list).map((p, i) => (
+            <div key={i} className="w-[150px]">
+              <Card p={p} t={t} big />
             </div>
           ))}
         </div>
@@ -572,13 +608,16 @@ function Products({ v, t, list, categories }: { v: AppVisual; t: Colors; list: P
     );
   }
 
-  // carrusel
-  const a = anim(18);
+  // cuadricula de 9: si hay mas, baja sola
+  const many = list.length > 9;
   return (
-    <div className="flex flex-1 flex-col justify-center overflow-hidden py-2 pl-4">
-      <div className={`flex w-max gap-2 ${a.className}`} style={a.style}>
-        {(v.autoMove ? repeat(list) : list).map((p, i) => (
-          <Card key={i} p={p} t={t} wide />
+    <div className="relative flex-1 overflow-hidden px-3 py-1">
+      <div
+        className={`grid grid-cols-3 content-start gap-1.5 ${many && v.autoMove ? "pp-scroll" : ""}`}
+        style={many && v.autoMove ? ({ ["--pp-speed" as string]: `${18 * k}s` } as React.CSSProperties) : undefined}
+      >
+        {(many && v.autoMove ? [...list, ...list] : list.slice(0, 9)).map((p, i) => (
+          <Card key={i} p={p} t={t} />
         ))}
       </div>
     </div>
@@ -589,29 +628,27 @@ function LayoutIcon({ kind }: { kind: string }) {
   const box = "rounded-[3px] bg-ink-4/60";
   return (
     <span className="flex h-12 w-10 shrink-0 flex-col justify-center gap-0.5 rounded-lg bg-white p-1 shadow-soft">
-      {kind === "carrusel" && (
-        <span className="flex gap-0.5">
-          <span className={`h-5 w-3 ${box}`} />
-          <span className={`h-5 w-3 ${box}`} />
-          <span className={`h-5 w-1.5 ${box}`} />
-        </span>
-      )}
       {kind === "cuadricula" && (
-        <span className="grid grid-cols-2 gap-0.5">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <span key={i} className={`h-2.5 ${box}`} />
+        <span className="grid grid-cols-3 gap-0.5">
+          {Array.from({ length: 9 }, (_, i) => (
+            <span key={i} className={`h-2 ${box}`} />
           ))}
         </span>
       )}
-      {kind === "escaparate" && <span className={`h-8 w-full ${box}`} />}
-      {kind === "filas" &&
-        [0, 1, 2].map((i) => (
+      {kind === "dosfilas" &&
+        [0, 1].map((i) => (
           <span key={i} className="flex gap-0.5">
-            <span className={`h-2.5 w-2.5 ${box}`} />
-            <span className={`h-2.5 w-2.5 ${box}`} />
-            <span className={`h-2.5 w-2 ${box}`} />
+            <span className={`h-3.5 w-2.5 ${box}`} />
+            <span className={`h-3.5 w-2.5 ${box}`} />
+            <span className={`h-3.5 w-1.5 ${box}`} />
           </span>
         ))}
+      {kind === "fila" && (
+        <span className="flex gap-0.5">
+          <span className={`h-7 w-5 ${box}`} />
+          <span className={`h-7 w-2 ${box}`} />
+        </span>
+      )}
     </span>
   );
 }

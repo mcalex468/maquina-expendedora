@@ -137,10 +137,11 @@ export async function POST(req: NextRequest) {
   // ---- anuncios (por URL; no se repiten)
   if (Array.isArray(body.ads)) {
     let n = 0;
-    for (const a of body.ads as { url: string; kind?: string; title?: string; durationS?: number; sort?: number }[]) {
+    for (const a of body.ads as { url: string; kind?: string; title?: string; durationS?: number; sort?: number; slot?: string }[]) {
+      const slot = ["pantalla", "banner", "ambos"].includes(a.slot ?? "") ? a.slot : "ambos";
       const ex = await one<{ id: number }>("SELECT id FROM ads WHERE url = $1", [a.url]);
-      if (ex) await query("UPDATE ads SET active = true, title = $2, duration_s = $3, sort = $4 WHERE id = $1", [ex.id, a.title ?? "", a.durationS ?? 8, a.sort ?? 0]);
-      else await query("INSERT INTO ads (kind, url, title, duration_s, sort) VALUES ($1,$2,$3,$4,$5)", [a.kind ?? "image", a.url, a.title ?? "", a.durationS ?? 8, a.sort ?? 0]);
+      if (ex) await query("UPDATE ads SET active = true, title = $2, duration_s = $3, sort = $4, slot = $5 WHERE id = $1", [ex.id, a.title ?? "", a.durationS ?? 8, a.sort ?? 0, slot]);
+      else await query("INSERT INTO ads (kind, url, title, duration_s, sort, slot) VALUES ($1,$2,$3,$4,$5,$6)", [a.kind ?? "image", a.url, a.title ?? "", a.durationS ?? 8, a.sort ?? 0, slot]);
       n++;
     }
     out.ads = n;

@@ -85,3 +85,12 @@
     padding: 1.125rem;
   }
 }
+
+/* Vista previa: cuadricula que baja sola */
+@keyframes pp-scroll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+.pp-scroll {
+  animation: pp-scroll var(--pp-speed, 18s) linear infinite;
+}

@@ -5,7 +5,13 @@ import { Uploader } from "@/components/Uploader";
 import { Empty } from "@/components/ui";
 import { addAdByUrl, addAds, deleteAd, moveAd, updateAd } from "./actions";
 
-export type Ad = { id: number; kind: "image" | "video"; url: string; title: string; duration_s: number; active: boolean };
+export type Ad = { id: number; kind: "image" | "video"; url: string; title: string; duration_s: number; active: boolean; slot: string };
+
+const SLOTS = [
+  { key: "banner", label: "Banner de arriba" },
+  { key: "pantalla", label: "Pantalla completa" },
+  { key: "ambos", label: "Los dos" },
+];
 
 export function AdsManager({ ads, blobEnabled }: { ads: Ad[]; blobEnabled: boolean }) {
   const [pending, start] = useTransition();
@@ -35,13 +41,13 @@ export function AdsManager({ ads, blobEnabled }: { ads: Ad[]; blobEnabled: boole
 
       {ads.length === 0 ? (
         <Empty>
-          Todavía no hay anuncios. Sube imágenes (formato vertical 1080 × 1920 queda perfecto) o vídeos MP4.
+          Todavía no hay anuncios. Para el banner de arriba usa imágenes horizontales (1000 × 400); para la pantalla completa en reposo, verticales (1080 × 1920). También vídeos MP4.
         </Empty>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {ads.map((a, i) => (
             <div key={a.id} className={`card overflow-hidden p-0 transition ${a.active ? "" : "opacity-50"}`}>
-              <div className="relative aspect-[9/16] max-h-80 w-full bg-ink">
+              <div className={`relative w-full bg-ink ${a.slot === "banner" ? "aspect-[5/2]" : "aspect-[9/16] max-h-80"}`}>
                 {a.kind === "video" ? (
                   <video src={a.url} className="h-full w-full object-cover" muted loop autoPlay playsInline />
                 ) : (
@@ -59,6 +65,18 @@ export function AdsManager({ ads, blobEnabled }: { ads: Ad[]; blobEnabled: boole
                   className="input py-2 font-medium"
                   placeholder="Nombre del anuncio"
                 />
+                <div className="grid grid-cols-3 gap-1 rounded-full bg-canvas p-1">
+                  {SLOTS.map((sl) => (
+                    <button
+                      key={sl.key}
+                      disabled={pending}
+                      onClick={() => sl.key !== a.slot && start(() => updateAd(a.id, { slot: sl.key }))}
+                      className={`rounded-full px-1 py-1.5 text-[11px] font-medium leading-tight transition ${a.slot === sl.key ? "bg-white shadow-soft" : "text-ink-3"}`}
+                    >
+                      {sl.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex items-center justify-between gap-3">
                   {a.kind === "image" ? (
                     <label className="flex items-center gap-2 text-[13px] text-ink-3">
