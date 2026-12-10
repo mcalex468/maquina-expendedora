@@ -17,6 +17,13 @@ export type Theme = {
 
 export const THEMES: Theme[] = [
   {
+    key: "primeplug",
+    name: "PRIMEPLUG",
+    description: "Morado noche con rosa neón, igual que los anuncios y el logo.",
+    dark: true,
+    colors: { background: "#0e0a1f", surface: "#1d1638", text: "#ffffff", muted: "#b3a9d9", accent: "#ff5aaa", button: "#ff2d87", buttonText: "#ffffff" },
+  },
+  {
     key: "noche",
     name: "Noche morada",
     description: "El estilo PRIMEPLUG de siempre: fondo oscuro y morado.",

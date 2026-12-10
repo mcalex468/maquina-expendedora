@@ -133,5 +133,22 @@ export async function POST(req: NextRequest) {
       ]);
   }
   if (body.qtyDiscount) await setQtyDiscount(body.qtyDiscount);
+
+  // ---- anuncios (por URL; no se repiten)
+  if (Array.isArray(body.ads)) {
+    let n = 0;
+    for (const a of body.ads as { url: string; kind?: string; title?: string; durationS?: number; sort?: number }[]) {
+      const ex = await one<{ id: number }>("SELECT id FROM ads WHERE url = $1", [a.url]);
+      if (ex) await query("UPDATE ads SET active = true, title = $2, duration_s = $3, sort = $4 WHERE id = $1", [ex.id, a.title ?? "", a.durationS ?? 8, a.sort ?? 0]);
+      else await query("INSERT INTO ads (kind, url, title, duration_s, sort) VALUES ($1,$2,$3,$4,$5)", [a.kind ?? "image", a.url, a.title ?? "", a.durationS ?? 8, a.sort ?? 0]);
+      n++;
+    }
+    out.ads = n;
+  }
+  // ---- App visual: solo las claves que vengan (no pisa el resto)
+  if (body.visual && body.lanes?.machineId) {
+    await query("UPDATE machines SET ui = ui || $1::jsonb WHERE id = $2", [JSON.stringify(body.visual), Number(body.lanes.machineId)]);
+    out.visual = Object.keys(body.visual);
+  }
   return NextResponse.json({ ok: true, ...out });
 }

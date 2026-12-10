@@ -17,7 +17,7 @@ export function ImportButton() {
       const j = await res.json();
       if (!res.ok || !j.ok) throw new Error(j.error || "Error al cargar");
       setState("ok");
-      setMsg(`${Object.keys(j.products).length} productos, ${Object.keys(j.offers).length} packs y ${j.lanes?.length ?? 0} carriles cargados.`);
+      setMsg(`${Object.keys(j.products).length} productos, ${Object.keys(j.offers).length} packs, ${j.lanes?.length ?? 0} carriles y ${j.ads ?? 0} anuncios cargados.`);
     } catch (e) {
       setState("error");
       setMsg((e as Error).message);
@@ -30,6 +30,7 @@ export function ImportButton() {
         <li>6 packs: Fiesta, Party Max, Premium, Full Power, Noche Segura y Dulce</li>
         <li>Descuento por cantidad: 2 uds. −5 %, 3 o más −10 %</li>
         <li>Los 15 carriles asignados (el stock no se toca)</li>
+        <li>3 anuncios (marca, Pack Noche Segura y descuento), el logo PRIMEPLUG en blanco y el estilo nuevo «PRIMEPLUG»</li>
         <li>Los productos y ofertas de prueba se ocultan (no se borran)</li>
       </ul>
       <button className="btn-primary w-full py-3" disabled={state === "busy"} onClick={run}>
