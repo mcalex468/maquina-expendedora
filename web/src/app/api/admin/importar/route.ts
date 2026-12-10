@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   // ---- productos
   const prodIds: Record<string, number> = {};
   for (const p of body.products ?? []) {
-    const url = await upload("productos", p.code + "-" + p.name, p.image);
+    const url = p.imageUrl || (await upload("productos", p.code + "-" + p.name, p.image));
     const cat = p.category ? catIds.get(String(p.category).toLowerCase()) ?? null : null;
     const ex = await one<{ id: number }>("SELECT id FROM products WHERE code = $1 ORDER BY id LIMIT 1", [p.code]);
     const vals = [p.code, p.name, p.description ?? "", p.price, p.cost ?? 0, cat, !!p.adultOnly, p.active ?? true, p.hiddenDays ?? []];
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   // ---- ofertas
   const offerIds: Record<string, number> = {};
   for (const o of body.offers ?? []) {
-    const url = await upload("productos", "oferta-" + o.name, o.image);
+    const url = o.imageUrl || (await upload("productos", "oferta-" + o.name, o.image));
     const ex = await one<{ id: number }>("SELECT id FROM offers WHERE lower(name) = lower($1) LIMIT 1", [o.name]);
     let id: number;
     if (ex) {
