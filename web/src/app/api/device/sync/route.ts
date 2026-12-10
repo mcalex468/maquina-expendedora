@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { one, query, tx } from "@/lib/db";
 import { readVisual, themeByKey } from "@/lib/themes";
 import { readLights } from "@/lib/lights";
+import { getQtyDiscount } from "@/lib/discount";
 
 export const dynamic = "force-dynamic";
 
@@ -152,6 +153,7 @@ export async function POST(req: NextRequest) {
     machine: { id: machine.id, name: machine.name },
     visual,
     lights: readLights(machine.lights),
+    qtyDiscount: await getQtyDiscount(),
     themes: { day: themeByKey(visual.theme), night: themeByKey(visual.nightTheme) },
     ads: ads.map((a) => ({ id: a.id, kind: a.kind, url: a.url, durationS: a.duration_s })),
     offers: offers.map((o) => ({

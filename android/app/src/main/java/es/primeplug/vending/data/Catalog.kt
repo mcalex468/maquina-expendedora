@@ -82,6 +82,21 @@ data class Visual(
     val speedFactor: Float get() = when (moveSpeed) { "lento" -> 1.6f; "rapido" -> 0.6f; else -> 1f }
 }
 
+/** Descuento por comprar varios productos: [(minimo, %)], p.ej. 2 -> 5 %, 3 -> 10 %. */
+data class QtyDiscount(val tiers: List<Pair<Int, Double>>) {
+    fun percentFor(count: Int): Double = tiers.filter { count >= it.first }.maxOfOrNull { it.second } ?: 0.0
+
+    companion object {
+        fun parse(o: JSONObject?): QtyDiscount? {
+            if (o == null || !o.optBoolean("enabled", true)) return null
+            val arr = o.optJSONArray("tiers") ?: return null
+            val tiers = List(arr.length()) { i -> arr.getJSONObject(i).let { it.optInt("min") to it.optDouble("pct", 0.0) } }
+                .filter { it.first >= 2 && it.second > 0 && it.second < 100 }
+            return if (tiers.isEmpty()) null else QtyDiscount(tiers)
+        }
+    }
+}
+
 /** Luces tal y como las guarda la web (Maquinas -> Luces). */
 data class LightsConfig(
     val on: Boolean = true,
@@ -118,7 +133,8 @@ data class Catalog(
     val night: Palette,
     val fromServer: Boolean,
     /** null = la web no dice nada de las luces (no se tocan). */
-    val lights: LightsConfig? = null
+    val lights: LightsConfig? = null,
+    val qtyDiscount: QtyDiscount? = null
 ) {
     /** Productos que se ven hoy (con stock sumado de todos sus carriles). */
     fun visibleProducts(today: Int = todayIndex()): List<Pair<CProduct, Int>> =
@@ -209,7 +225,8 @@ data class Catalog(
                 Palette.parse(th?.optJSONObject("day"), Palette.NOCHE),
                 Palette.parse(th?.optJSONObject("night"), Palette.GRAFITO),
                 fromServer = true,
-                lights = LightsConfig.parse(o.optJSONObject("lights"))
+                lights = LightsConfig.parse(o.optJSONObject("lights")),
+                qtyDiscount = QtyDiscount.parse(o.optJSONObject("qtyDiscount"))
             )
         }
 

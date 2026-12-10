@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSection } from "@/lib/auth";
 import { query, tx } from "@/lib/db";
+import { setQtyDiscount } from "@/lib/discount";
 
 export async function saveOffer(form: FormData) {
   await requireSection("ofertas");
@@ -61,4 +62,14 @@ export async function deleteOffer(form: FormData) {
   await query("DELETE FROM offers WHERE id = $1", [Number(form.get("id"))]);
   revalidatePath("/ofertas");
   redirect("/ofertas");
+}
+
+export async function saveQtyDiscount(form: FormData) {
+  await requireSection("ofertas");
+  const tiers = [0, 1, 2]
+    .map((i) => ({ min: Number(form.get(`min${i}`)), pct: Number(String(form.get(`pct${i}`) ?? "").replace(",", ".")) }))
+    .filter((t) => t.min >= 2 && t.pct > 0);
+  await setQtyDiscount({ enabled: form.get("enabled") === "on", tiers });
+  revalidatePath("/ofertas");
+  redirect("/ofertas?ok=descuento");
 }

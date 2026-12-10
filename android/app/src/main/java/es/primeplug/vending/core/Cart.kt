@@ -2,6 +2,7 @@ package es.primeplug.vending.core
 
 import es.primeplug.vending.data.COffer
 import es.primeplug.vending.data.Catalog
+import es.primeplug.vending.data.QtyDiscount
 import kotlin.math.roundToLong
 
 /** Una linea a dispensar: un producto de un carril con su parte del precio. */
@@ -18,7 +19,9 @@ data class CartPrice(
     val total: Double,
     val regular: Double,
     /** Ofertas aplicadas automaticamente: oferta -> veces. */
-    val applied: Map<COffer, Int>
+    val applied: Map<COffer, Int>,
+    /** % de descuento por cantidad aplicado (0 = ninguno). No se acumula con ofertas. */
+    val qtyPct: Double = 0.0
 ) {
     val savings: Double get() = round2(regular - total)
 }
@@ -29,7 +32,16 @@ fun round2(v: Double): Double = (v * 100).roundToLong() / 100.0
  * Precio de la cesta. Si hay ofertas "aplicar en la cesta" cuyos productos estan en la cesta,
  * se aplican (primero las que mas ahorran) tantas veces como quepan.
  */
-fun priceCart(cart: Map<Int, Int>, unitPrice: (Int) -> Double, offers: List<COffer>): CartPrice {
+fun priceCart(cart: Map<Int, Int>, unitPrice: (Int) -> Double, offers: List<COffer>, qty: QtyDiscount? = null): CartPrice {
+    val withOffers = priceWithOffers(cart, unitPrice, offers)
+    val pct = qty?.percentFor(cart.values.filter { it > 0 }.sum()) ?: 0.0
+    if (pct <= 0.0) return withOffers
+    // Descuento por cantidad (no acumulable con packs): se queda lo que mas le conviene al cliente
+    val byQty = round2(withOffers.regular * (1 - pct / 100.0))
+    return if (byQty < withOffers.total - 0.001) CartPrice(byQty, withOffers.regular, emptyMap(), pct) else withOffers
+}
+
+private fun priceWithOffers(cart: Map<Int, Int>, unitPrice: (Int) -> Double, offers: List<COffer>): CartPrice {
     val left = cart.filterValues { it > 0 }.toMutableMap()
     val regular = round2(cart.entries.sumOf { (pid, q) -> unitPrice(pid) * q })
     val applied = linkedMapOf<COffer, Int>()
@@ -79,7 +91,8 @@ fun buildLines(catalog: Catalog, cart: Map<Int, Int>, directOffer: COffer? = nul
     }
 
     if (directOffer != null && !addOffer(directOffer)) return null
-    val price = priceCart(cart, unit, catalog.offers)
+    // Con un pack comprado directamente no se aplica el descuento por cantidad
+    val price = priceCart(cart, unit, catalog.offers, if (directOffer == null) catalog.qtyDiscount else null)
     val left = cart.filterValues { it > 0 }.toMutableMap()
     for ((o, n) in price.applied) {
         repeat(n) {
@@ -87,6 +100,7 @@ fun buildLines(catalog: Catalog, cart: Map<Int, Int>, directOffer: COffer? = nul
             o.items.forEach { (pid, q) -> left[pid] = (left[pid] ?: 0) - q }
         }
     }
+    val firstLoose = lines.size
     for ((pid, q) in left) {
         val p = catalog.product(pid) ?: return null
         repeat(q) {
@@ -95,5 +109,16 @@ fun buildLines(catalog: Catalog, cart: Map<Int, Int>, directOffer: COffer? = nul
         }
     }
     if (lines.isEmpty()) return null
+    if (price.qtyPct > 0.0) {
+        // Repartir el descuento entre las lineas; la ultima cuadra el total al centimo
+        val loose = lines.subList(firstLoose, lines.size)
+        var assigned = 0.0
+        for (i in loose.indices) {
+            val l = loose[i]
+            val np = if (i == loose.lastIndex) round2(price.total - assigned) else round2(l.price * (1 - price.qtyPct / 100.0))
+            assigned = round2(assigned + np)
+            loose[i] = l.copy(price = np)
+        }
+    }
     return lines to round2(lines.sumOf { it.price })
 }

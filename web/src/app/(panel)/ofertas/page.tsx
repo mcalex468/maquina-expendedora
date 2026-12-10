@@ -4,11 +4,15 @@ import { listOffers } from "@/lib/offers";
 import { euros } from "@/lib/format";
 import { Badge, Empty, Notice, PageHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { getQtyDiscount } from "@/lib/discount";
+import { saveQtyDiscount } from "./actions";
 
 export default async function OfertasPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   await requireSection("ofertas");
   const { ok } = await searchParams;
   const offers = await listOffers();
+  const qd = await getQtyDiscount();
+  const rows = [0, 1, 2].map((i) => qd.tiers[i] ?? { min: "", pct: "" });
 
   return (
     <>
@@ -22,7 +26,34 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
           </Link>
         }
       />
-      {ok && <Notice tone="ok">Oferta guardada.</Notice>}
+      {ok && <Notice tone="ok">{ok === "descuento" ? "Descuento por cantidad guardado." : "Oferta guardada."}</Notice>}
+
+      <form action={saveQtyDiscount} className="card mb-6 max-w-3xl">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[17px] font-semibold">Descuento por cantidad</h2>
+            <p className="mt-1 text-[13px] text-ink-3">
+              Al comprar varios productos en la cesta. No se acumula con los packs: la máquina aplica lo que más le conviene al cliente.
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 text-[14px] font-medium">
+            <input type="checkbox" name="enabled" defaultChecked={qd.enabled} className="h-5 w-5 accent-[#34c759]" />
+            Activado
+          </label>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          {rows.map((t, i) => (
+            <div key={i} className="flex items-center gap-2 rounded-2xl bg-canvas px-3 py-2 text-[14px]">
+              <span className="text-ink-3">Desde</span>
+              <input name={`min${i}`} type="number" min={2} defaultValue={t.min} className="input w-16 !px-2 !py-1.5 text-center" />
+              <span className="text-ink-3">uds.</span>
+              <input name={`pct${i}`} type="number" min={0} max={90} step={0.5} defaultValue={t.pct} className="input w-16 !px-2 !py-1.5 text-center" />
+              <span className="text-ink-3">%</span>
+            </div>
+          ))}
+        </div>
+        <button className="btn-primary mt-4">Guardar descuento</button>
+      </form>
       {offers.length === 0 ? (
         <Empty>
           Aún no hay ofertas. Crea una, por ejemplo «2 Oxbar + Pulpos por 26 €», y aparecerá en la máquina en una pestaña de Ofertas.
