@@ -245,12 +245,26 @@ export function VisualEditor({
             </p>
           </div>
           <ImageField
-            label="Logo (pie, en el centro)"
+            label="Logo grande (en el banner si no hay anuncios)"
             hint="PNG con fondo transparente, unos 600 × 200 px"
             value={v.logoUrl}
             onChange={(u) => set("logoUrl", u)}
             blobEnabled={blobEnabled}
           />
+          <ImageField
+            label="Logo pequeño (pie, en el centro)"
+            hint="El icono, por ejemplo «pd». PNG con fondo transparente"
+            value={v.footerLogoUrl}
+            onChange={(u) => set("footerLogoUrl", u)}
+            blobEnabled={blobEnabled}
+          />
+          <label className="flex items-center justify-between gap-3 rounded-xl bg-canvas px-4 py-3 text-[14px]">
+            <span>
+              Pintar los logos del color del texto
+              <span className="block text-[12px] text-ink-4">Blanco en estilos oscuros y oscuro en los claros (para logos de un solo color)</span>
+            </span>
+            <input type="checkbox" checked={v.logoTint} onChange={(e) => set("logoTint", e.target.checked)} className="h-5 w-5 accent-sys-green" />
+          </label>
           <ImageField
             label="Imagen del pie (abajo a la izquierda)"
             hint="Por ejemplo los logos de pago o un sello, unos 400 × 120 px"

@@ -81,6 +81,8 @@ export type AppVisual = {
   maxCartItems: number;
   showCategories: boolean;
   logoUrl: string;
+  footerLogoUrl: string; // logo pequeno del pie (centro)
+  logoTint: boolean; // pintar los logos del color del texto (para logos de un solo color)
   footerImageUrl: string;
   welcome: string;
   footer: string;
@@ -106,6 +108,8 @@ export function readVisual(ui: Record<string, unknown> | null | undefined): AppV
     maxCartItems: Math.min(10, Math.max(1, Number(u.maxCartItems) || 5)),
     showCategories: u.showCategories !== false,
     logoUrl: s("logoUrl"),
+    footerLogoUrl: s("footerLogoUrl"),
+    logoTint: u.logoTint !== false,
     footerImageUrl: s("footerImageUrl"),
     welcome: s("welcome", "Bienvenido a PRIMEPLUG"),
     footer: s("footer"),

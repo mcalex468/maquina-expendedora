@@ -199,6 +199,7 @@ class MainActivity : Activity() {
                 img.scaleType = ImageView.ScaleType.FIT_CENTER
                 img.setPadding(dp(60), dp(40), dp(60), dp(40))
                 Images.load(img, v.logoUrl, Machine.sync, 900)
+                if (v.logoTint) img.setColorFilter(pal.text, android.graphics.PorterDuff.Mode.SRC_IN)
                 box.addView(img, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             } else {
                 box.addView(label("PRIMEPLUG", 56f, pal.text, bold = true, center = true),
@@ -979,11 +980,13 @@ class MainActivity : Activity() {
         val mid = LinearLayout(this)
         mid.orientation = LinearLayout.VERTICAL
         mid.gravity = Gravity.CENTER
-        if (v.logoUrl.isNotBlank()) {
+        val small = v.footerLogoUrl.ifBlank { v.logoUrl }
+        if (small.isNotBlank()) {
             val logo = ImageView(this)
             logo.scaleType = ImageView.ScaleType.FIT_CENTER
-            Images.load(logo, v.logoUrl, Machine.sync, 600)
-            mid.addView(logo, LinearLayout.LayoutParams(dp(300), dp(64)))
+            Images.load(logo, small, Machine.sync, 400)
+            if (v.logoTint) logo.setColorFilter(pal.text, android.graphics.PorterDuff.Mode.SRC_IN)
+            mid.addView(logo, LinearLayout.LayoutParams(dp(if (v.footerLogoUrl.isNotBlank()) 120 else 300), dp(64)))
         } else mid.addView(label("PRIMEPLUG", 30f, pal.text, bold = true, center = true))
         val sub = listOf(v.footer, v.instagram.trim().let { if (it.isBlank()) "" else "@" + it.removePrefix("@").substringAfterLast("instagram.com/").trimEnd('/') })
             .filter { it.isNotBlank() }.joinToString("  ·  ")

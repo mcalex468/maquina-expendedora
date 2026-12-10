@@ -21,6 +21,8 @@ export async function saveVisual(machineId: number, v: AppVisual) {
     maxCartItems: Math.min(10, Math.max(1, Math.round(Number(v.maxCartItems) || 5))),
     showCategories: !!v.showCategories,
     logoUrl: url(v.logoUrl),
+    footerLogoUrl: url(v.footerLogoUrl),
+    logoTint: !!v.logoTint,
     footerImageUrl: url(v.footerImageUrl),
     welcome: text(v.welcome),
     footer: text(v.footer),
