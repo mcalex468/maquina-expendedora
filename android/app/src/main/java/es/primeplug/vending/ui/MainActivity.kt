@@ -153,6 +153,7 @@ class MainActivity : Activity() {
     // ================================================================ tienda
     private fun showStore() {
         stopMover()
+        stopBanner()
         stageView = null
         cancelButton = null
         content.removeAllViews()
@@ -161,42 +162,121 @@ class MainActivity : Activity() {
 
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(dp(28), dp(28), dp(28), dp(20))
+        col.setPadding(dp(24), dp(20), dp(24), dp(16))
 
-        col.addView(header(), LinearLayout.LayoutParams(MATCH_PARENT, dp(150)))
-        if (v.showCategories) categoryTabs()?.let { col.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
+        col.addView(topBar(), LinearLayout.LayoutParams(MATCH_PARENT, dp(76)))
+        val bw = resources.displayMetrics.widthPixels - dp(48)
+        col.addView(banner(), LinearLayout.LayoutParams(MATCH_PARENT, (bw * 0.4f).toInt()).apply { topMargin = dp(12) })
+        if (v.showCategories) categoryTabs()?.let { col.addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) }) }
 
         val area = FrameLayout(this)
-        col.addView(area, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(12) })
+        col.addView(area, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(14) })
         fillProducts(area)
 
         if (v.allowCart && cart.isNotEmpty()) col.addView(cartBar(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
-        col.addView(footer(), LinearLayout.LayoutParams(MATCH_PARENT, dp(150)).apply { topMargin = dp(12) })
+        col.addView(footer(), LinearLayout.LayoutParams(MATCH_PARENT, dp(140)).apply { topMargin = dp(12) })
         content.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
-    private fun header(): View {
+    /** Arriba: interruptor dia/noche a la izquierda y boton de la cesta a la derecha. */
+    private fun topBar(): View {
         val v = catalog.visual
-        val box = FrameLayout(this)
-        if (v.logoUrl.isNotBlank()) {
-            val img = ImageView(this)
-            img.scaleType = ImageView.ScaleType.FIT_CENTER
-            Images.load(img, v.logoUrl, Machine.sync, 700)
-            box.addView(img, FrameLayout.LayoutParams(dp(520), dp(140), Gravity.CENTER))
-        } else {
-            box.addView(label(v.welcome.ifBlank { "PRIMEPLUG" }, 52f, pal.text, bold = true, center = true).apply {
-                letterSpacing = -0.02f
-            }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
-        }
+        val bar = FrameLayout(this)
         if (v.allowNightToggle) {
-            val t = DayNightSwitch(this, night, catalog.day, catalog.night)
+            val t = DayNightSwitch(this, night)
             t.setOnClickListener {
                 t.animateTo(!night) {
                     night = !night
                     showStore()
                 }
             }
-            box.addView(t, FrameLayout.LayoutParams(dp(132), dp(68), Gravity.END or Gravity.CENTER_VERTICAL))
+            bar.addView(t, FrameLayout.LayoutParams(dp(136), dp(68), Gravity.START or Gravity.CENTER_VERTICAL))
+        }
+        if (v.allowCart) {
+            val c = CartButton(this, cartCount(), pal.surface, pal.text, pal.button, pal.buttonText)
+            c.setOnClickListener {
+                if (cart.isEmpty()) toast("Tu cesta está vacía. Toca un producto para añadirlo.") else showCartSheet()
+            }
+            bar.addView(c, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.END or Gravity.CENTER_VERTICAL))
+        }
+        return bar
+    }
+
+    // ---------------------------------------------------------------- banner de anuncios
+    private var bannerIndex = 0
+    private var bannerTick: Runnable? = null
+
+    private fun stopBanner() {
+        bannerTick?.let { ui.removeCallbacks(it) }
+        bannerTick = null
+    }
+
+    /** Rectangulo de arriba: van rotando los anuncios de banner. Si no hay, sale el logo. */
+    private fun banner(): View {
+        val box = FrameLayout(this)
+        box.background = rounded(pal.surface, 32)
+        box.clipToOutline = true
+        val ads = catalog.ads.filter { it.inBanner && it.url.isNotBlank() && (it.kind != "video" || Machine.sync.localMedia(it.url) != null) }
+        if (ads.isEmpty()) {
+            val v = catalog.visual
+            if (v.logoUrl.isNotBlank()) {
+                val img = ImageView(this)
+                img.scaleType = ImageView.ScaleType.FIT_CENTER
+                img.setPadding(dp(60), dp(40), dp(60), dp(40))
+                Images.load(img, v.logoUrl, Machine.sync, 900)
+                box.addView(img, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            } else {
+                box.addView(label("PRIMEPLUG", 56f, pal.text, bold = true, center = true),
+                    FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+            }
+            return box
+        }
+        val dots = LinearLayout(this)
+        dots.orientation = LinearLayout.HORIZONTAL
+        val dotViews = ads.map { View(this) }
+        if (ads.size > 1) dotViews.forEach { d ->
+            dots.addView(d, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginStart = dp(4); marginEnd = dp(4) })
+        }
+        fun paintDots(i: Int) = dotViews.forEachIndexed { j, d ->
+            d.background = rounded(Color.WHITE, 5)
+            d.alpha = if (j == i) 1f else 0.45f
+            d.layoutParams = (d.layoutParams as? LinearLayout.LayoutParams)?.apply { width = dp(if (j == i) 26 else 10) }
+        }
+        fun bannerView(ad: CAd): View = if (ad.kind == "video") {
+            VideoView(this).apply {
+                setVideoURI(Uri.fromFile(Machine.sync.localMedia(ad.url)))
+                setOnPreparedListener { mp -> mp.setVolume(0f, 0f); mp.isLooping = true; start() }
+            }
+        } else ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            Images.load(this, ad.url, Machine.sync, 1200)
+        }
+        fun show(i: Int, animate: Boolean) {
+            val ad = ads[i % ads.size]
+            val view = bannerView(ad)
+            val old = (0 until box.childCount).map { box.getChildAt(it) }.filter { it !== dots }
+            box.addView(view, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (animate) {
+                view.alpha = 0f
+                view.animate().alpha(1f).setDuration(600).withEndAction { old.forEach { box.removeView(it) } }.start()
+            } else old.forEach { box.removeView(it) }
+            if (ads.size > 1) paintDots(i % ads.size)
+        }
+        box.addView(dots, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(14) })
+        bannerIndex %= ads.size
+        show(bannerIndex, false)
+        if (ads.size > 1) {
+            val r = object : Runnable {
+                override fun run() {
+                    if (!busy) {
+                        bannerIndex = (bannerIndex + 1) % ads.size
+                        show(bannerIndex, true)
+                    }
+                    ui.postDelayed(this, catalog.visual.bannerSeconds * 1000L)
+                }
+            }
+            bannerTick = r
+            ui.postDelayed(r, catalog.visual.bannerSeconds * 1000L)
         }
         return box
     }
@@ -256,32 +336,83 @@ class MainActivity : Activity() {
             return
         }
         when (catalog.visual.layout) {
-            "cuadricula" -> gridLayout(area, list)
-            "filas" -> rowsLayout(area, list)
-            "escaparate" -> showcaseLayout(area, list)
-            else -> carouselLayout(area, list)
+            "dosfilas" -> twoRowsLayout(area, list)
+            "fila" -> carouselLayout(area, list)
+            else -> gridLayout(area, list)
         }
     }
 
     // ---------------------------------------------------------------- estilos
+    /** Cuadricula de 3 columnas (9 a la vista). Si no caben, baja sola despacio. */
     private fun gridLayout(area: FrameLayout, list: List<Item>) {
-        val w = resources.displayMetrics.widthPixels - dp(56)
-        val cardW = (w - dp(16)) / 2
+        val gap = dp(12)
+        val w = resources.displayMetrics.widthPixels - dp(48)
+        val cardW = (w - 2 * gap) / 3
+        val cardH = (cardW * 1.5f).toInt()
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
-        list.chunked(2).forEach { pair ->
+        list.chunked(3).forEach { triple ->
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
-            pair.forEachIndexed { i, it ->
-                row.addView(card(it, big = false), LinearLayout.LayoutParams(cardW, dp(540)).apply { if (i == 0) marginEnd = dp(16) })
+            triple.forEachIndexed { i, it ->
+                row.addView(card(it, big = false), LinearLayout.LayoutParams(cardW, cardH).apply { if (i < 2) marginEnd = gap })
             }
-            col.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(16) })
+            col.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = gap })
         }
         val sc = ScrollView(this)
         sc.isVerticalScrollBarEnabled = false
         sc.addView(col)
         area.addView(sc, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         autoScroll(sc)
+    }
+
+    /** Dos filas que se deslizan de lado, cada una en un sentido. */
+    private fun twoRowsLayout(area: FrameLayout, list: List<Item>) {
+        val gap = dp(14)
+        val half = (list.size + 1) / 2
+        val rows = listOf(list.take(half), list.drop(half).ifEmpty { list })
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER_VERTICAL
+        val scrolls = mutableListOf<HorizontalScrollView>()
+        rows.forEachIndexed { r, items ->
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            items.forEachIndexed { i, it ->
+                row.addView(card(it, big = false), LinearLayout.LayoutParams(dp(250), MATCH_PARENT).apply { if (i < items.lastIndex) marginEnd = gap })
+            }
+            val sc = HorizontalScrollView(this)
+            sc.isHorizontalScrollBarEnabled = false
+            sc.addView(row, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
+            scrolls.add(sc)
+            col.addView(sc, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { if (r == 0) bottomMargin = gap })
+        }
+        area.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        if (!catalog.visual.autoMove) return
+        val step = maxOf(1, (dp(2) / catalog.visual.speedFactor).toInt())
+        val dir = intArrayOf(1, -1)
+        var started = false
+        val r = object : Runnable {
+            override fun run() {
+                if (!started) {
+                    // la segunda fila empieza por el final y va al reves
+                    scrolls.getOrNull(1)?.let { it.scrollTo((it.getChildAt(0)?.width ?: 0), 0) }
+                    started = true
+                }
+                if (System.currentTimeMillis() >= pausedUntil && !busy) {
+                    scrolls.forEachIndexed { i, sc ->
+                        val max = (sc.getChildAt(0)?.width ?: 0) - sc.width
+                        if (max > 0) {
+                            if (sc.scrollX >= max) dir[i] = -1 else if (sc.scrollX <= 0) dir[i] = 1
+                            sc.scrollBy(dir[i] * step, 0)
+                        }
+                    }
+                }
+                ui.postDelayed(this, 33)
+            }
+        }
+        mover = r
+        ui.postDelayed(r, 1500)
     }
 
     private fun rowsLayout(area: FrameLayout, list: List<Item>) {
@@ -366,6 +497,7 @@ class MainActivity : Activity() {
     private var pager: Pager? = null
 
     private fun stopMover() {
+        stopBanner()
         mover?.let { ui.removeCallbacks(it) }
         mover = null
         pager = null
@@ -840,35 +972,49 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- pie
+    /** Pie: imagen a la izquierda, logo y texto en el centro, QR a la derecha. */
     private fun footer(): View {
         val v = catalog.visual
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
+
+        val left = FrameLayout(this)
         if (v.footerImageUrl.isNotBlank()) {
             val img = ImageView(this)
             img.scaleType = ImageView.ScaleType.FIT_START
             img.adjustViewBounds = true
             Images.load(img, v.footerImageUrl, Machine.sync, 600)
-            row.addView(img, LinearLayout.LayoutParams(dp(260), MATCH_PARENT).apply { marginEnd = dp(16) })
+            left.addView(img, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_VERTICAL))
         }
+        row.addView(left, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+
         val mid = LinearLayout(this)
         mid.orientation = LinearLayout.VERTICAL
-        if (v.footer.isNotBlank()) mid.addView(label(v.footer, 18f, pal.muted).apply { maxLines = 2 })
-        if (v.instagram.isNotBlank()) mid.addView(label("Instagram  @" + v.instagram.trim().removePrefix("@").substringAfterLast("instagram.com/").trimEnd('/'), 20f, pal.text, bold = true))
-        if (v.website.isNotBlank()) mid.addView(label(v.website.removePrefix("https://").removePrefix("http://").trimEnd('/'), 20f, pal.text))
-        if (mid.childCount == 0) mid.addView(label("Pago con tarjeta o móvil", 18f, pal.muted))
-        row.addView(mid, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        mid.gravity = Gravity.CENTER
+        if (v.logoUrl.isNotBlank()) {
+            val logo = ImageView(this)
+            logo.scaleType = ImageView.ScaleType.FIT_CENTER
+            Images.load(logo, v.logoUrl, Machine.sync, 600)
+            mid.addView(logo, LinearLayout.LayoutParams(dp(300), dp(64)))
+        } else mid.addView(label("PRIMEPLUG", 30f, pal.text, bold = true, center = true))
+        val sub = listOf(v.footer, v.instagram.trim().let { if (it.isBlank()) "" else "@" + it.removePrefix("@").substringAfterLast("instagram.com/").trimEnd('/') })
+            .filter { it.isNotBlank() }.joinToString("  ·  ")
+        if (sub.isNotBlank()) mid.addView(label(sub, 16f, pal.muted, center = true).apply { maxLines = 2; setPadding(0, dp(6), 0, 0) })
+        row.addView(mid, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.6f))
+
+        val right = LinearLayout(this)
+        right.orientation = LinearLayout.VERTICAL
+        right.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         if (v.reviews.isNotBlank()) {
-            val qrBox = LinearLayout(this)
-            qrBox.orientation = LinearLayout.VERTICAL
-            qrBox.gravity = Gravity.CENTER_HORIZONTAL
             val qr = ImageView(this)
-            Images.qr(v.reviews, dp(110), pal.text, Color.TRANSPARENT)?.let { qr.setImageBitmap(it) }
-            qrBox.addView(qr, LinearLayout.LayoutParams(dp(110), dp(110)))
-            qrBox.addView(label("Déjanos tu reseña", 14f, pal.muted, center = true))
-            row.addView(qrBox)
+            qr.background = rounded(Color.WHITE, 12)
+            qr.setPadding(dp(6), dp(6), dp(6), dp(6))
+            Images.qr(v.reviews, dp(104), Color.BLACK, Color.WHITE)?.let { qr.setImageBitmap(it) }
+            right.addView(qr, LinearLayout.LayoutParams(dp(110), dp(110)).apply { gravity = Gravity.END })
+            if (v.qrLabel.isNotBlank()) right.addView(label(v.qrLabel, 14f, pal.muted, center = true).apply { gravity = Gravity.END })
         }
+        row.addView(right, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         return row
     }
 
@@ -1036,10 +1182,11 @@ class MainActivity : Activity() {
     // ================================================================ anuncios
     private fun showAds() {
         val ads = catalog.ads.filter { a ->
-            a.url.isNotBlank() && (a.kind != "video" || Machine.sync.localMedia(a.url) != null)
+            a.fullScreen && a.url.isNotBlank() && (a.kind != "video" || Machine.sync.localMedia(a.url) != null)
         }
         if (ads.isEmpty()) return
         stopMover()
+        stopBanner()
         val layer = FrameLayout(this)
         layer.setBackgroundColor(Color.BLACK)
         layer.isClickable = true

@@ -28,7 +28,11 @@ data class COffer(
     val autoApply: Boolean,
     val items: Map<Int, Int> // productId -> cantidad
 )
-data class CAd(val id: Int, val kind: String, val url: String, val durationS: Int)
+/** slot: "pantalla" (reposo a pantalla completa), "banner" (arriba) o "ambos". */
+data class CAd(val id: Int, val kind: String, val url: String, val durationS: Int, val slot: String = "ambos") {
+    val inBanner get() = slot != "pantalla"
+    val fullScreen get() = slot != "banner"
+}
 
 data class Palette(
     val background: Int,
@@ -63,7 +67,7 @@ data class Palette(
 data class Visual(
     val theme: String = "noche",
     val allowNightToggle: Boolean = true,
-    val layout: String = "carrusel", // carrusel | cuadricula | escaparate | filas
+    val layout: String = "cuadricula", // cuadricula | dosfilas | fila
     val autoMove: Boolean = true,
     val moveSpeed: String = "normal", // lento | normal | rapido
     val allowCart: Boolean = true,
@@ -75,8 +79,10 @@ data class Visual(
     val footer: String = "",
     val instagram: String = "",
     val website: String = "",
-    val reviews: String = "",
-    val idleSeconds: Int = 45
+    val reviews: String = "", // enlace del QR del pie
+    val qrLabel: String = "Síguenos",
+    val idleSeconds: Int = 45,
+    val bannerSeconds: Int = 6
 ) {
     /** Multiplicador de la duracion de las animaciones. */
     val speedFactor: Float get() = when (moveSpeed) { "lento" -> 1.6f; "rapido" -> 0.6f; else -> 1f }
@@ -198,13 +204,17 @@ data class Catalog(
             }
             val ad = o.optJSONArray("ads") ?: JSONArray()
             val ads = List(ad.length()) { i ->
-                ad.getJSONObject(i).let { CAd(it.getInt("id"), it.optString("kind"), it.optString("url"), it.optInt("durationS", 8)) }
+                ad.getJSONObject(i).let { CAd(it.getInt("id"), it.optString("kind"), it.optString("url"), it.optInt("durationS", 8), it.optString("slot", "ambos")) }
             }
             val v = o.optJSONObject("visual") ?: JSONObject()
             val visual = Visual(
                 theme = v.optString("theme", "noche"),
                 allowNightToggle = v.optBoolean("allowNightToggle", true),
-                layout = v.optString("layout", "carrusel"),
+                layout = when (val l = v.optString("layout", "cuadricula")) {
+                    "carrusel", "escaparate" -> "fila"
+                    "filas" -> "dosfilas"
+                    else -> l
+                },
                 autoMove = v.optBoolean("autoMove", true),
                 moveSpeed = v.optString("moveSpeed", "normal"),
                 allowCart = v.optBoolean("allowCart", true),
@@ -217,7 +227,9 @@ data class Catalog(
                 instagram = v.optString("instagram"),
                 website = v.optString("website"),
                 reviews = v.optString("reviews"),
-                idleSeconds = v.optInt("idleSeconds", 45).coerceIn(10, 600)
+                qrLabel = v.optString("qrLabel", "Síguenos"),
+                idleSeconds = v.optInt("idleSeconds", 45).coerceIn(10, 600),
+                bannerSeconds = v.optInt("bannerSeconds", 6).coerceIn(3, 60)
             )
             val th = o.optJSONObject("themes")
             return Catalog(

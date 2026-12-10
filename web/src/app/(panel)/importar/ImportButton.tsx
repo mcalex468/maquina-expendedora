@@ -30,7 +30,8 @@ export function ImportButton() {
         <li>6 packs: Fiesta, Party Max, Premium, Full Power, Noche Segura y Dulce</li>
         <li>Descuento por cantidad: 2 uds. −5 %, 3 o más −10 %</li>
         <li>Los 15 carriles asignados (el stock no se toca)</li>
-        <li>3 anuncios (marca, Pack Noche Segura y descuento), el logo PRIMEPLUG en blanco y el estilo nuevo «PRIMEPLUG»</li>
+        <li>9 anuncios: 4 para el banner de arriba y 5 de pantalla completa (marca, Noche Segura, descuento, Recovery Gummies, City Launcher)</li>
+        <li>Logo PRIMEPLUG en blanco, estilo «PRIMEPLUG» y cuadrícula de 9</li>
         <li>Los productos y ofertas de prueba se ocultan (no se borran)</li>
       </ul>
       <button className="btn-primary w-full py-3" disabled={state === "busy"} onClick={run}>
