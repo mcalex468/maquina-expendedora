@@ -37,6 +37,7 @@ import es.primeplug.vending.core.OrderOutcome
 import es.primeplug.vending.core.OrderRunner
 import es.primeplug.vending.core.SaleResult
 import es.primeplug.vending.core.SaleStage
+import es.primeplug.vending.core.ANY_LANE
 import es.primeplug.vending.core.buildLines
 import es.primeplug.vending.core.priceCart
 import es.primeplug.vending.data.CAd
@@ -67,9 +68,116 @@ class MainActivity : Activity() {
     private fun packMap(): Map<COffer, Int> =
         packs.mapNotNull { (id, n) -> catalog.offers.firstOrNull { it.id == id }?.let { it to n } }.toMap()
 
+    /** Sabores elegidos: producto -> carril elegido por cada unidad (ANY_LANE = sorpresa). */
+    private val prefs = linkedMapOf<Int, MutableList<Int>>()
+
     private fun clearCart() {
         cart.clear()
         packs.clear()
+        prefs.clear()
+    }
+
+    private fun prefsSnapshot(): Map<Int, List<Int>> = prefs.mapValues { it.value.toList() }
+
+    /** Comprueba que todo lo de la cesta (con sabores) se puede servir. */
+    private fun cartFits(): Boolean {
+        trimPrefs() // quita sabores de unidades que ya no estan (p.ej. si se cancelo el selector)
+        return buildLines(catalog, cart, null, packMap(), prefsSnapshot()) != null
+    }
+
+    /** Unidades de un producto en la cesta (sueltas + dentro de packs). */
+    private fun unitsOf(pid: Int) = (cart[pid] ?: 0) + packMap().entries.sum { (o, n) -> (o.items[pid] ?: 0) * n }
+
+    /** Quita sabores sobrantes al quitar unidades. */
+    private fun trimPrefs() {
+        for (pid in prefs.keys.toList()) {
+            val l = prefs[pid] ?: continue
+            val total = unitsOf(pid)
+            while (l.size > total) l.removeAt(l.lastIndex)
+            if (l.isEmpty()) prefs.remove(pid)
+        }
+    }
+
+    private fun variantsLeft(pid: Int): List<Pair<CLane, Int>> =
+        catalog.variantLanes(pid).map { l -> l to (l.stock - (prefs[pid]?.count { it == l.lane } ?: 0)) }
+
+    // ---------------------------------------------------------------- elegir sabor
+    private var chooser: FrameLayout? = null
+
+    private fun closeChooser() {
+        chooser?.let { root.removeView(it) }
+        chooser = null
+    }
+
+    /**
+     * Si el producto tiene varios sabores, pregunta cual quiere (o "sorpresa").
+     * Si no tiene, llama directamente con ANY_LANE.
+     */
+    private fun chooseVariant(p: CProduct, subtitle: String?, onPick: (Int) -> Unit) {
+        val opts = variantsLeft(p.id)
+        if (opts.isEmpty()) {
+            onPick(ANY_LANE)
+            return
+        }
+        closeChooser()
+        val dim = FrameLayout(this)
+        dim.setBackgroundColor(Color.argb(170, 0, 0, 0))
+        dim.isClickable = true
+        dim.setOnClickListener { closeChooser() }
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.isClickable = true
+        box.background = rounded(pal.background, 36)
+        box.setPadding(dp(36), dp(36), dp(36), dp(32))
+        box.addView(label("Elige el sabor", 40f, pal.text, bold = true))
+        box.addView(label(p.name + (subtitle?.let { " · $it" } ?: ""), 22f, pal.muted).apply { setPadding(0, dp(6), 0, dp(20)) })
+        for ((lane, left) in opts) {
+            val ok = left > 0
+            val b = pill(if (ok) lane.variant else "${lane.variant} · agotado", if (ok) pal.surface else mix(pal.surface, pal.background, 0.5f),
+                if (ok) pal.text else pal.muted, 26f)
+            b.setPadding(dp(28), dp(26), dp(28), dp(26))
+            if (ok) b.setOnClickListener {
+                closeChooser()
+                onPick(lane.lane)
+            }
+            box.addView(b, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        }
+        if (opts.any { it.second > 0 }) {
+            val any = pill("Sorpresa (cualquiera)", pal.button, pal.buttonText, 24f)
+            any.setPadding(dp(28), dp(22), dp(28), dp(22))
+            any.setOnClickListener {
+                closeChooser()
+                onPick(ANY_LANE)
+            }
+            box.addView(any, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) })
+        }
+        val cancel = label("Cancelar", 22f, pal.muted, center = true)
+        cancel.setPadding(0, dp(22), 0, 0)
+        cancel.setOnClickListener { closeChooser() }
+        box.addView(cancel, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        dim.addView(box, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER).apply { setMargins(dp(48), 0, dp(48), 0) })
+        root.addView(dim, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        chooser = dim
+    }
+
+    /** Pregunta el sabor de cada unidad que lo necesite, una tras otra. */
+    private fun chooseAll(units: List<CProduct>, done: (List<Pair<Int, Int>>) -> Unit) {
+        val acc = mutableListOf<Pair<Int, Int>>()
+        fun next(i: Int) {
+            if (i >= units.size) {
+                done(acc)
+                return
+            }
+            val p = units[i]
+            val sub = if (units.size > 1) "${i + 1} de ${units.size}" else null
+            chooseVariant(p, sub) { lane ->
+                acc.add(p.id to lane)
+                // reservar ya para que el siguiente vea el stock que queda
+                prefs.getOrPut(p.id) { mutableListOf() }.add(lane)
+                next(i + 1)
+            }
+        }
+        next(0)
     }
 
     private fun cartEmpty() = cart.isEmpty() && packs.isEmpty()
@@ -103,6 +211,7 @@ class MainActivity : Activity() {
             if (!busy && adsLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
                 closeDetail()
                 closeCartSheet()
+                closeChooser()
                 if (!cartEmpty()) {
                     clearCart()
                     showStore()
@@ -163,6 +272,7 @@ class MainActivity : Activity() {
 
     // ================================================================ tienda
     private fun showStore() {
+        trimPrefs()
         stopMover()
         stopBanner()
         stageView = null
@@ -680,21 +790,41 @@ class MainActivity : Activity() {
     private fun addPack(o: COffer) {
         if (busy) return
         if (!catalog.visual.allowCart) {
-            buy(emptyMap(), o)
+            val units = o.items.flatMap { (pid, q) -> List(q) { pid } }.mapNotNull { catalog.product(it) }
+                .filter { catalog.variantLanes(it.id).isNotEmpty() }
+            val before = prefsSnapshot()
+            chooseAll(units) { picked ->
+                prefs.clear(); before.forEach { (k, v) -> prefs[k] = v.toMutableList() }
+                buy(emptyMap(), o, emptyMap(), picked.groupBy({ it.first }, { it.second }))
+            }
             return
         }
         if (cartCount() + o.items.values.sum() > catalog.visual.maxCartItems) {
             toast("Máximo ${catalog.visual.maxCartItems} productos por compra")
             return
         }
-        packs[o.id] = (packs[o.id] ?: 0) + 1
-        if (buildLines(catalog, cart, null, packMap()) == null) {
-            packs[o.id] = packs[o.id]!! - 1
-            if (packs[o.id]!! <= 0) packs.remove(o.id)
-            toast("No hay stock suficiente para este pack")
-            return
+        val units = o.items.flatMap { (pid, q) -> List(q) { pid } }
+            .mapNotNull { pid -> catalog.product(pid) }
+            .filter { catalog.variantLanes(it.id).isNotEmpty() }
+        val before = prefsSnapshot()
+        chooseAll(units) {
+            packs[o.id] = (packs[o.id] ?: 0) + 1
+            if (!cartFits()) {
+                packs[o.id] = packs[o.id]!! - 1
+                if (packs[o.id]!! <= 0) packs.remove(o.id)
+                prefs.clear(); before.forEach { (k, v) -> prefs[k] = v.toMutableList() }
+                toast("No hay stock suficiente para este pack")
+                return@chooseAll
+            }
+            showStore()
         }
-        showStore()
+    }
+
+    /** "Sabores: Fresa, Mango" con lo elegido para ese producto. */
+    private fun flavours(pid: Int): String? {
+        val l = prefs[pid] ?: return null
+        val names = l.map { ln -> if (ln == ANY_LANE) "Sorpresa" else catalog.lanes.firstOrNull { it.lane == ln }?.variant ?: "?" }
+        return if (names.isEmpty()) null else "Sabor: " + names.groupingBy { it }.eachCount().entries.joinToString(", ") { (n, c) -> if (c > 1) "$c × $n" else n }
     }
 
     private fun cartPrice() = es.primeplug.vending.core.priceAll(catalog, cart, packMap())
@@ -702,17 +832,20 @@ class MainActivity : Activity() {
     private fun onProductTap(p: CProduct, stock: Int) {
         if (busy) return
         if (!catalog.visual.allowCart) {
-            buy(mapOf(p.id to 1), null)
+            chooseVariant(p, null) { lane -> buy(mapOf(p.id to 1), null, emptyMap(), mapOf(p.id to listOf(lane))) }
             return
         }
         val inCart = cart[p.id] ?: 0
         when {
             inCart >= stock -> toast("No quedan más unidades de ${p.name}")
             cartCount() >= catalog.visual.maxCartItems -> toast("Máximo ${catalog.visual.maxCartItems} productos por compra")
-            else -> {
+            else -> chooseVariant(p, null) { lane ->
+                val before = prefsSnapshot()
+                if (catalog.variantLanes(p.id).isNotEmpty()) prefs.getOrPut(p.id) { mutableListOf() }.add(lane)
                 cart[p.id] = inCart + 1
-                if (buildLines(catalog, cart, null, packMap()) == null) {
+                if (!cartFits()) {
                     if (inCart == 0) cart.remove(p.id) else cart[p.id] = inCart
+                    prefs.clear(); before.forEach { (k, v) -> prefs[k] = v.toMutableList() }
                     toast("No quedan más unidades de ${p.name}")
                 } else showStore()
             }
@@ -754,7 +887,7 @@ class MainActivity : Activity() {
         if (n > 0) {
             val pay = pill("Pagar", pal.button, pal.buttonText, 24f)
             pay.setPadding(dp(36), dp(18), dp(36), dp(18))
-            pay.setOnClickListener { buy(cart.toMap(), null, packMap()) }
+            pay.setOnClickListener { buy(cart.toMap(), null, packMap(), prefsSnapshot()) }
             bar.addView(pay)
         }
         return bar
@@ -810,6 +943,34 @@ class MainActivity : Activity() {
         val cat = catalog.categories.firstOrNull { it.id == p.categoryId }?.name
         if (cat != null) col.addView(label(cat.uppercase(), 16f, pal.accent, bold = true).apply { letterSpacing = 0.08f; setPadding(0, dp(12), 0, 0) })
 
+        // sabores (si los hay)
+        var chosen = ANY_LANE
+        val vopts = variantsLeft(p.id)
+        if (vopts.isNotEmpty()) {
+            col.addView(label("Sabor", 18f, pal.muted, bold = true).apply { setPadding(0, dp(20), 0, dp(8)) })
+            val chips = LinearLayout(this)
+            chips.orientation = LinearLayout.HORIZONTAL
+            val all = listOf<Pair<Int, String>>(ANY_LANE to "Sorpresa") + vopts.filter { it.second > 0 }.map { it.first.lane to it.first.variant }
+            val views = mutableListOf<TextView>()
+            fun paint() = views.forEachIndexed { i, v ->
+                val sel = all[i].first == chosen
+                v.background = rounded(if (sel) pal.button else pal.surface, 40)
+                v.setTextColor(if (sel) pal.buttonText else pal.text)
+            }
+            for ((ln, name) in all) {
+                val c = pill(name, pal.surface, pal.text, 22f)
+                c.setPadding(dp(26), dp(16), dp(26), dp(16))
+                c.setOnClickListener { chosen = ln; paint() }
+                views.add(c)
+                chips.addView(c, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
+            }
+            paint()
+            val hs = HorizontalScrollView(this)
+            hs.isHorizontalScrollBarEnabled = false
+            hs.addView(chips)
+            col.addView(hs)
+        }
+
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
@@ -842,10 +1003,13 @@ class MainActivity : Activity() {
                         toast("Máximo ${catalog.visual.maxCartItems} productos por compra")
                     } else {
                         val before = cart[p.id] ?: 0
+                        val prefsBefore = prefsSnapshot()
                         cart[p.id] = before + qty
-                        if (buildLines(catalog, cart, null, packMap()) == null) {
+                        if (vopts.isNotEmpty()) repeat(qty) { prefs.getOrPut(p.id) { mutableListOf() }.add(chosen) }
+                        if (!cartFits()) {
                             if (before == 0) cart.remove(p.id) else cart[p.id] = before
-                            toast("No hay tantas unidades disponibles")
+                            prefs.clear(); prefsBefore.forEach { (k, v) -> prefs[k] = v.toMutableList() }
+                            toast("No hay tantas unidades de ese sabor")
                             return@setOnClickListener
                         }
                         closeDetail()
@@ -859,7 +1023,7 @@ class MainActivity : Activity() {
             buyNow.setPadding(dp(20), dp(30), dp(20), dp(30))
             buyNow.setOnClickListener {
                 closeDetail()
-                buy(mapOf(p.id to qty), null)
+                buy(mapOf(p.id to qty), null, emptyMap(), if (vopts.isNotEmpty()) mapOf(p.id to List(qty) { chosen }) else emptyMap())
             }
             btns.addView(buyNow, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
@@ -917,8 +1081,9 @@ class MainActivity : Activity() {
         /** Prueba un cambio; si no hay stock para todo, lo deshace. */
         fun tryChange(change: () -> Unit, undo: () -> Unit) {
             change()
-            if (buildLines(catalog, cart, null, packMap()) == null) {
+            if (!cartFits()) {
                 undo()
+                trimPrefs()
                 toast("No hay más stock")
             } else refresh()
         }
@@ -939,17 +1104,23 @@ class MainActivity : Activity() {
             t.addView(label(o.items.entries.joinToString(" + ") { (pid, k) -> (if (k > 1) "$k × " else "") + (catalog.product(pid)?.name ?: "") },
                 16f, pal.muted).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
             t.addView(label(euros(o.price) + (if (q > 1) "  ·  $q × = ${euros(o.price * q)}" else ""), 20f, pal.accent, bold = true))
+            o.items.keys.mapNotNull { flavours(it) }.takeIf { it.isNotEmpty() }?.let { t.addView(label(it.joinToString(" · "), 17f, pal.accent, bold = true)) }
             row.addView(t, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             val minus = pill("−", mix(pal.surface, pal.text, 0.08f), pal.text, 28f)
             minus.setOnClickListener {
                 if (q > 1) packs[o.id] = q - 1 else packs.remove(o.id)
+                trimPrefs()
                 refresh()
             }
             row.addView(minus, LinearLayout.LayoutParams(dp(76), dp(76)))
             row.addView(label("$q", 28f, pal.text, bold = true, center = true), LinearLayout.LayoutParams(dp(60), WRAP_CONTENT))
             val ok = canGrow(o.items.values.sum())
             val plus = pill("+", if (ok) pal.button else mix(pal.surface, pal.text, 0.08f), if (ok) pal.buttonText else pal.muted, 28f)
-            if (ok) plus.setOnClickListener { tryChange({ packs[o.id] = q + 1 }, { packs[o.id] = q }) }
+            if (ok) plus.setOnClickListener {
+                val units = o.items.flatMap { (pid, k) -> List(k) { pid } }.mapNotNull { catalog.product(it) }
+                    .filter { catalog.variantLanes(it.id).isNotEmpty() }
+                chooseAll(units) { tryChange({ packs[o.id] = q + 1 }, { packs[o.id] = q }) }
+            }
             row.addView(plus, LinearLayout.LayoutParams(dp(76), dp(76)))
             list.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
         }
@@ -966,18 +1137,28 @@ class MainActivity : Activity() {
             t.setPadding(dp(18), 0, dp(12), 0)
             t.addView(label(p.name, 24f, pal.text, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
             t.addView(label(euros(p.price) + (if (q > 1) "  ·  ${q} × = ${euros(p.price * q)}" else ""), 20f, pal.muted))
+            flavours(pid)?.let { t.addView(label(it, 17f, pal.accent, bold = true)) }
             row.addView(t, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
             val minus = pill("−", mix(pal.surface, pal.text, 0.08f), pal.text, 28f)
             minus.setOnClickListener {
                 if (q > 1) cart[pid] = q - 1 else cart.remove(pid)
+                trimPrefs()
                 refresh()
             }
             row.addView(minus, LinearLayout.LayoutParams(dp(76), dp(76)))
             row.addView(label("$q", 28f, pal.text, bold = true, center = true), LinearLayout.LayoutParams(dp(60), WRAP_CONTENT))
             val canAdd = canGrow(1)
             val plus = pill("+", if (canAdd) pal.button else mix(pal.surface, pal.text, 0.08f), if (canAdd) pal.buttonText else pal.muted, 28f)
-            if (canAdd) plus.setOnClickListener { tryChange({ cart[pid] = q + 1 }, { cart[pid] = q }) }
+            if (canAdd) plus.setOnClickListener {
+                chooseVariant(p, null) { lane ->
+                    val had = catalog.variantLanes(pid).isNotEmpty()
+                    tryChange({
+                        cart[pid] = q + 1
+                        if (had) prefs.getOrPut(pid) { mutableListOf() }.add(lane)
+                    }, { cart[pid] = q })
+                }
+            }
             row.addView(plus, LinearLayout.LayoutParams(dp(76), dp(76)))
             list.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) })
         }
@@ -1017,7 +1198,7 @@ class MainActivity : Activity() {
         pay.setPadding(dp(40), dp(28), dp(40), dp(28))
         pay.setOnClickListener {
             closeCartSheet()
-            buy(cart.toMap(), null, packMap())
+            buy(cart.toMap(), null, packMap(), prefsSnapshot())
         }
         sheet.addView(pay, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
@@ -1094,9 +1275,14 @@ class MainActivity : Activity() {
     }
 
     // ================================================================ compra
-    private fun buy(items: Map<Int, Int>, offer: COffer?, withPacks: Map<COffer, Int> = emptyMap()) {
+    private fun buy(
+        items: Map<Int, Int>,
+        offer: COffer?,
+        withPacks: Map<COffer, Int> = emptyMap(),
+        withPrefs: Map<Int, List<Int>> = emptyMap()
+    ) {
         if (busy) return
-        val built = buildLines(catalog, items, offer, withPacks)
+        val built = buildLines(catalog, items, offer, withPacks, withPrefs)
         if (built == null) {
             toast("No hay stock suficiente")
             return

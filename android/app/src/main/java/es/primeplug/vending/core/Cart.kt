@@ -64,6 +64,9 @@ private fun priceWithOffers(cart: Map<Int, Int>, unitPrice: (Int) -> Double, off
  * Reparte el precio de cada oferta entre sus productos segun su precio suelto (la suma cuadra al centimo).
  * Coge primero los carriles con mas stock. Devuelve null si no hay stock suficiente.
  */
+/** En los sabores elegidos: "sorpresa" (cualquier carril). */
+const val ANY_LANE = -1
+
 /**
  * Precio de toda la cesta: packs metidos a mano (a su precio) + productos sueltos
  * (con ofertas automaticas y, si no hay packs, el descuento por cantidad).
@@ -83,10 +86,25 @@ fun buildLines(
     catalog: Catalog,
     cart: Map<Int, Int>,
     directOffer: COffer? = null,
-    packs: Map<COffer, Int> = emptyMap()
+    packs: Map<COffer, Int> = emptyMap(),
+    /** Sabores elegidos: producto -> carriles elegidos (uno por unidad, en orden). */
+    prefs: Map<Int, List<Int>> = emptyMap()
 ): Pair<List<OrderLine>, Double>? {
     val stock = catalog.lanes.filter { it.enabled }.associate { it.lane to it.stock }.toMutableMap()
+    val pending = prefs.mapValues { it.value.toMutableList() }
     fun take(pid: Int): Int? {
+        // primero el sabor que eligio el cliente
+        val q = pending[pid]
+        if (q != null && q.isNotEmpty()) {
+            val want = q.removeAt(0)
+            if (want != ANY_LANE) {
+                if ((stock[want] ?: 0) > 0 && catalog.lanes.any { it.lane == want && it.enabled && it.product.id == pid }) {
+                    stock[want] = (stock[want] ?: 0) - 1
+                    return want
+                }
+                return null // el sabor elegido ya no queda
+            }
+        }
         val lane = catalog.lanes.filter { it.enabled && it.product.id == pid && (stock[it.lane] ?: 0) > 0 }
             .maxByOrNull { stock[it.lane] ?: 0 } ?: return null
         stock[lane.lane] = (stock[lane.lane] ?: 0) - 1

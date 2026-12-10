@@ -119,6 +119,7 @@ export async function POST(req: NextRequest) {
       enabled: boolean;
       capacity: number;
       stock: number;
+      variant: string;
       id: number;
       code: string;
       name: string;
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
       category_id: number | null;
       hidden_days: number[];
     }>(
-      `SELECT l.lane, l.enabled, l.capacity, l.stock,
+      `SELECT l.lane, l.enabled, l.capacity, l.stock, l.variant,
               p.id, p.code, p.name, p.description, p.price::text, p.adult_only, p.image_url, p.category_id, p.hidden_days
          FROM lanes l JOIN products p ON p.id = l.product_id
         WHERE l.machine_id = $1 AND p.active
@@ -171,6 +172,7 @@ export async function POST(req: NextRequest) {
       enabled: l.enabled,
       capacity: l.capacity,
       stock: l.stock,
+      variant: l.variant ?? "",
       product: {
         id: l.id,
         code: l.code,

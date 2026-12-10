@@ -150,6 +150,7 @@ export function StockGrid({
                         )}
                       </div>
                       <div className="line-clamp-2 break-words text-[12px] font-medium leading-tight sm:text-[13px]">{l.product_name}</div>
+                      {l.variant && <div className="truncate text-[11px] font-medium text-brand-600">{l.variant}</div>}
                       {(l.product_active === false || (l.hidden_days ?? []).includes(todayMadrid())) && (
                         <span className="mt-1 w-fit rounded-full bg-sys-orange/15 px-2 py-0.5 text-[11px] font-medium text-[#b35f00]">
                           {l.product_active === false ? "Oculto" : "Oculto hoy"}
@@ -204,13 +205,14 @@ function LaneEditor({
   lane: Lane;
   products: P[];
   onClose: () => void;
-  onSave: (i: { productId: number | null; capacity: number; stock: number; enabled: boolean }) => void;
+  onSave: (i: { productId: number | null; capacity: number; stock: number; enabled: boolean; variant: string }) => void;
   pending: boolean;
 }) {
   const [productId, setProductId] = useState<number | null>(lane.product_id);
   const [capacity, setCapacity] = useState(lane.capacity);
   const [stock, setStock] = useState(lane.stock);
   const [enabled, setEnabled] = useState(lane.enabled);
+  const [variant, setVariant] = useState(lane.variant ?? "");
   const product = products.find((p) => p.id === productId);
 
   return (
@@ -250,6 +252,15 @@ function LaneEditor({
           ))}
         </select>
         {product?.category && <p className="mt-1.5 text-[12px] text-ink-4">Categoría: {product.category}</p>}
+        {productId && (
+          <div className="mt-4">
+            <label className="label">Sabor o variante (opcional)</label>
+            <input className="input" value={variant} onChange={(e) => setVariant(e.target.value)} placeholder="Fresa, Mango, Menta…" maxLength={40} />
+            <p className="mt-1.5 text-[12px] text-ink-4">
+              Si el mismo producto está en varios carriles con sabores distintos, el cliente podrá elegir el suyo (también dentro de los packs).
+            </p>
+          </div>
+        )}
 
         {productId && (
           <>
@@ -317,7 +328,7 @@ function LaneEditor({
           <button
             className="btn-primary py-3"
             disabled={pending}
-            onClick={() => onSave({ productId, capacity, stock: Math.min(stock, capacity), enabled })}
+            onClick={() => onSave({ productId, capacity, stock: Math.min(stock, capacity), enabled, variant })}
           >
             {pending ? "Guardando…" : "Guardar"}
           </button>

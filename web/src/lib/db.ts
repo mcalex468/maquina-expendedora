@@ -223,6 +223,9 @@ CREATE INDEX IF NOT EXISTS login_attempts_ip_idx ON login_attempts (ip, created_
 -- Anuncios: donde salen (pantalla completa en reposo, banner de arriba o los dos)
 ALTER TABLE ads ADD COLUMN IF NOT EXISTS slot text NOT NULL DEFAULT 'ambos';
 
+-- Sabor / variante del producto en ese carril (p.ej. vapers): el cliente lo elige
+ALTER TABLE lanes ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
+
 -- Tira LED de la maquina (encendido, efecto, brillo y horario)
 ALTER TABLE machines ADD COLUMN IF NOT EXISTS lights jsonb NOT NULL DEFAULT '{}'::jsonb;
 `;

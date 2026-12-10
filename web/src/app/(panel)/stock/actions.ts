@@ -9,6 +9,7 @@ export type LaneInput = {
   capacity: number;
   stock: number;
   enabled: boolean;
+  variant?: string;
 };
 
 const clampInt = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
@@ -22,9 +23,9 @@ export async function saveLane(machineId: number, lane: number, input: LaneInput
     const prev = await c.query("SELECT stock FROM lanes WHERE machine_id = $1 AND lane = $2 FOR UPDATE", [machineId, lane]);
     if (prev.rowCount === 0) throw new Error("Carril no encontrado");
     await c.query(
-      `UPDATE lanes SET product_id = $3, capacity = $4, stock = $5, enabled = $6, updated_at = now()
+      `UPDATE lanes SET product_id = $3, capacity = $4, stock = $5, enabled = $6, variant = $7, updated_at = now()
         WHERE machine_id = $1 AND lane = $2`,
-      [machineId, lane, input.productId, capacity, input.productId ? stock : 0, input.enabled]
+      [machineId, lane, input.productId, capacity, input.productId ? stock : 0, input.enabled, String(input.variant ?? "").trim().slice(0, 40)]
     );
     const before = prev.rows[0].stock as number;
     const after = input.productId ? stock : 0;

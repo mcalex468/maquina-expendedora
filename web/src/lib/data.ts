@@ -40,6 +40,7 @@ export type Lane = {
   capacity: number;
   stock: number;
   enabled: boolean;
+  variant: string;
   product_name: string | null;
   image_url: string | null;
   price: number | null;
@@ -63,7 +64,7 @@ export async function products(onlyActive = false): Promise<Product[]> {
 
 export async function lanes(machineId: number): Promise<Lane[]> {
   const rows = await query<Lane>(
-    `SELECT l.lane, l.product_id, l.capacity, l.stock, l.enabled,
+    `SELECT l.lane, l.product_id, l.capacity, l.stock, l.enabled, l.variant,
             p.name AS product_name, p.image_url, p.price, p.active AS product_active, p.hidden_days
        FROM lanes l LEFT JOIN products p ON p.id = l.product_id
       WHERE l.machine_id = $1

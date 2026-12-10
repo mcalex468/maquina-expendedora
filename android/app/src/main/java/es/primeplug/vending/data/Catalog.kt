@@ -17,7 +17,15 @@ data class CProduct(
     val hiddenDays: List<Int>
 )
 
-data class CLane(val lane: Int, val enabled: Boolean, val capacity: Int, var stock: Int, val product: CProduct)
+data class CLane(
+    val lane: Int,
+    val enabled: Boolean,
+    val capacity: Int,
+    var stock: Int,
+    val product: CProduct,
+    /** Sabor o variante de ese carril ("" = sin variante). */
+    val variant: String = ""
+)
 data class CCategory(val id: Int, val name: String)
 data class COffer(
     val id: Int,
@@ -156,6 +164,12 @@ data class Catalog(
 
     fun product(id: Int): CProduct? = lanes.firstOrNull { it.product.id == id }?.product
 
+    /** Carriles con sabor de un producto (solo si hay al menos 2 sabores distintos: si no, no hay nada que elegir). */
+    fun variantLanes(productId: Int): List<CLane> {
+        val ls = lanes.filter { it.enabled && it.product.id == productId && it.variant.isNotBlank() }
+        return if (ls.map { it.variant.lowercase() }.distinct().size >= 2) ls else emptyList()
+    }
+
     /** Ofertas que se pueden vender ahora (todos sus productos visibles y con stock). */
     fun availableOffers(today: Int = todayIndex()): List<COffer> =
         offers.filter { o -> o.items.isNotEmpty() && o.items.all { (pid, q) -> stockOf(pid, today) >= q } }
@@ -178,6 +192,7 @@ data class Catalog(
                         enabled = l.optBoolean("enabled", true),
                         capacity = l.optInt("capacity", 9),
                         stock = l.optInt("stock", 0),
+                        variant = l.optString("variant", "").trim(),
                         product = CProduct(
                             id = p.getInt("id"),
                             code = p.optString("code"),

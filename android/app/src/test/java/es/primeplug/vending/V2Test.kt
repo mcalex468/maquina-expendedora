@@ -107,6 +107,27 @@ class V2Test {
         assertNull(buildLines(c, mapOf(1 to 1), null, mapOf(pack8 to 3)))
     }
 
+    @Test fun sabores_elegidos() {
+        // Oxbar en 203 (Mango, 1 ud) y 303 (Fresa, 2 uds)
+        val j = json.replace("\"lane\":203,\"enabled\":true,\"capacity\":9,\"stock\":1,", "\"lane\":203,\"enabled\":true,\"capacity\":9,\"stock\":1,\"variant\":\"Mango\",")
+            .replace("\"lane\":303,\"enabled\":true,\"capacity\":9,\"stock\":2,", "\"lane\":303,\"enabled\":true,\"capacity\":9,\"stock\":2,\"variant\":\"Fresa\",")
+        val c = Catalog.parse(j)
+        assertEquals(listOf(203, 303), c.variantLanes(4).map { it.lane })
+        assertTrue(c.variantLanes(1).isEmpty())
+        // quiere Mango: sale del 203 aunque el 303 tenga mas
+        val (l1, _) = buildLines(c, mapOf(4 to 1), prefs = mapOf(4 to listOf(203)))!!
+        assertEquals(listOf(203), l1.map { it.lane })
+        // 2 de Mango: solo hay 1 -> no se puede
+        assertNull(buildLines(c, mapOf(4 to 2), prefs = mapOf(4 to listOf(203, 203))))
+        // Mango + sorpresa: 203 y 303
+        val (l2, _) = buildLines(c, mapOf(4 to 2), prefs = mapOf(4 to listOf(203, es.primeplug.vending.core.ANY_LANE)))!!
+        assertEquals(listOf(203, 303), l2.map { it.lane }.sorted())
+        // en un pack (8 = palitos + Oxbar) con Fresa
+        val pack8 = c.offers.first { it.id == 8 }
+        val (l3, _) = buildLines(c, emptyMap(), null, mapOf(pack8 to 1), mapOf(4 to listOf(303)))!!
+        assertEquals(303, l3.first { it.productId == 4 }.lane)
+    }
+
     @Test fun lineas_reparten_precio_y_carriles() {
         val c = Catalog.parse(json)
         val (lines, total) = buildLines(c, mapOf(4 to 3))!!
