@@ -38,7 +38,7 @@ async function updateUser(form: FormData) {
   if (id === me.id && (role !== "admin" || !active)) {
     redirect("/usuarios?error=" + encodeURIComponent("No puedes quitarte el rol de admin ni desactivarte a ti mismo"));
   }
-  await query("UPDATE users SET name=$1, role=$2, permissions=$3, active=$4 WHERE id=$5", [
+  await query("UPDATE users SET name=$1, role=$2, permissions=$3, active=$4, session_version = session_version + (CASE WHEN active AND NOT $4 THEN 1 ELSE 0 END) WHERE id=$5", [
     String(form.get("name") ?? "").trim(),
     role,
     pickPerms(form),
@@ -48,7 +48,8 @@ async function updateUser(form: FormData) {
   const password = String(form.get("password") ?? "");
   if (password) {
     if (password.length < 8) redirect("/usuarios?error=" + encodeURIComponent("La contraseña nueva debe tener al menos 8 caracteres"));
-    await query("UPDATE users SET password_hash=$1 WHERE id=$2", [await hashPassword(password), id]);
+    // Al cambiar la contrasena se cierran sus sesiones abiertas
+    await query("UPDATE users SET password_hash=$1, session_version = session_version + 1 WHERE id=$2", [await hashPassword(password), id]);
   }
   revalidatePath("/usuarios");
   redirect("/usuarios?ok=1");

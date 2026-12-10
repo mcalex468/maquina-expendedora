@@ -208,6 +208,18 @@ CREATE INDEX IF NOT EXISTS sales_order_idx ON sales (order_ref);
 -- Ocultar productos automaticamente ciertos dias (0 = domingo ... 6 = sabado)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS hidden_days int[] NOT NULL DEFAULT '{}';
 
+-- Seguridad: cerrar sesiones al cambiar contrasena y limitar intentos de entrada
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version int NOT NULL DEFAULT 1;
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id bigserial PRIMARY KEY,
+  email text NOT NULL,
+  ip text NOT NULL DEFAULT '',
+  ok boolean NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS login_attempts_email_idx ON login_attempts (email, created_at);
+CREATE INDEX IF NOT EXISTS login_attempts_ip_idx ON login_attempts (ip, created_at);
+
 -- Tira LED de la maquina (encendido, efecto, brillo y horario)
 ALTER TABLE machines ADD COLUMN IF NOT EXISTS lights jsonb NOT NULL DEFAULT '{}'::jsonb;
 `;
