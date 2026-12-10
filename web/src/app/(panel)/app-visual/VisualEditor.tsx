@@ -731,41 +731,19 @@ function Preview({
   );
 }
 
-/** Interruptor dia/noche como en la maquina: paisaje de dia o de noche con la bola deslizandose. */
-function MiniSwitch({
-  night,
-  onClick,
-}: {
-  night: boolean;
-  onClick: () => void;
-}) {
+/** Interruptor dia/noche como en la maquina ("theme-checkbox" de cuzpq, uiverse.io, MIT). */
+function MiniSwitch({ night, onClick }: { night: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title="Día / noche"
-      className="relative h-6 w-12 overflow-hidden rounded-full transition-colors duration-300"
-      style={{
-        background: night
-          ? "linear-gradient(135deg,#3b2a8c,#1b1446)"
-          : "linear-gradient(135deg,#a8ecd8,#5fc6b8)",
-      }}
+      className="relative h-6 w-12 rounded-full ring-1 ring-black/10 transition-colors duration-[400ms]"
+      style={{ background: night ? "#2a2a2a" : "#efefef" }}
     >
-      {night ? (
-        <>
-          <span className="absolute left-2 top-1 h-[2px] w-[2px] rounded-full bg-white" />
-          <span className="absolute left-4 top-3 h-[2px] w-[2px] rounded-full bg-white/80" />
-          <span className="absolute bottom-0 left-0 h-2 w-8 rounded-t-full bg-[#2c2475]" />
-        </>
-      ) : (
-        <>
-          <span className="absolute bottom-0 right-1 h-2.5 w-6 rounded-t-full bg-[#2f8f6f]" />
-          <span className="absolute right-4 top-1.5 h-1.5 w-1.5 rounded-full bg-[#ffd34d]" />
-        </>
-      )}
       <span
-        className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all duration-300"
-        style={{ left: night ? 26 : 2 }}
+        className="absolute top-[3px] h-[18px] w-[18px] rounded-full transition-all duration-[400ms]"
+        style={{ left: night ? 27 : 3, background: night ? "#efefef" : "#2a2a2a" }}
       />
     </button>
   );

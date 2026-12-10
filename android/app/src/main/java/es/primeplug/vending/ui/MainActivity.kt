@@ -1051,7 +1051,7 @@ class MainActivity : Activity() {
                     showStore()
                 }
             }
-            left.addView(t, LinearLayout.LayoutParams(dp(136), dp(68)))
+            left.addView(t, LinearLayout.LayoutParams(dp(120), dp(60)))
         }
         if (v.footerImageUrl.isNotBlank()) {
             val img = ImageView(this)
