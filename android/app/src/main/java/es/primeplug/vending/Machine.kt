@@ -40,7 +40,7 @@ object Machine {
         private set
     lateinit var leds: LedController
         private set
-    const val VERSION = "0.4.5"
+    const val VERSION = "0.4.6"
     private var initialized = false
 
     @Synchronized

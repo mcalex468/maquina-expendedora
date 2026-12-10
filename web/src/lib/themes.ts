@@ -105,7 +105,7 @@ export function readVisual(ui: Record<string, unknown> | null | undefined): AppV
     autoMove: u.autoMove !== false,
     moveSpeed: u.moveSpeed === "lento" || u.moveSpeed === "rapido" ? u.moveSpeed : "normal",
     allowCart: u.allowCart !== false,
-    maxCartItems: Math.min(10, Math.max(1, Number(u.maxCartItems) || 5)),
+    maxCartItems: Math.min(15, Math.max(1, Number(u.maxCartItems) || 5)),
     showCategories: u.showCategories !== false,
     logoUrl: s("logoUrl"),
     footerLogoUrl: s("footerLogoUrl"),

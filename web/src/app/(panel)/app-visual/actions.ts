@@ -18,7 +18,7 @@ export async function saveVisual(machineId: number, v: AppVisual) {
     autoMove: !!v.autoMove,
     moveSpeed: v.moveSpeed === "lento" || v.moveSpeed === "rapido" ? v.moveSpeed : "normal",
     allowCart: !!v.allowCart,
-    maxCartItems: Math.min(10, Math.max(1, Math.round(Number(v.maxCartItems) || 5))),
+    maxCartItems: Math.min(15, Math.max(1, Math.round(Number(v.maxCartItems) || 5))),
     showCategories: !!v.showCategories,
     logoUrl: url(v.logoUrl),
     footerLogoUrl: url(v.footerLogoUrl),

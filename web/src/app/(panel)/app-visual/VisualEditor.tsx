@@ -224,7 +224,7 @@ export function VisualEditor({
               <input
                 type="number"
                 min={1}
-                max={10}
+                max={15}
                 disabled={!v.allowCart}
                 className="input"
                 value={v.maxCartItems}

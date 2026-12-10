@@ -220,7 +220,7 @@ data class Catalog(
                 autoMove = v.optBoolean("autoMove", true),
                 moveSpeed = v.optString("moveSpeed", "normal"),
                 allowCart = v.optBoolean("allowCart", true),
-                maxCartItems = v.optInt("maxCartItems", 5).coerceIn(1, 10),
+                maxCartItems = v.optInt("maxCartItems", 5).coerceIn(1, 15),
                 showCategories = v.optBoolean("showCategories", true),
                 logoUrl = v.optString("logoUrl"),
                 footerLogoUrl = v.optString("footerLogoUrl"),
