@@ -41,6 +41,7 @@ import es.primeplug.vending.core.ANY_LANE
 import es.primeplug.vending.core.buildLines
 import es.primeplug.vending.core.priceCart
 import es.primeplug.vending.data.CAd
+import es.primeplug.vending.data.CLane
 import es.primeplug.vending.data.COffer
 import es.primeplug.vending.data.CProduct
 import es.primeplug.vending.data.Catalog
