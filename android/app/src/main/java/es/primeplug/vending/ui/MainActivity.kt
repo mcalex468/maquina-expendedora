@@ -1340,7 +1340,7 @@ class MainActivity : Activity() {
         badge.background = rounded(Color.parseColor("#FF3B30"), 60)
         col.addView(badge, LinearLayout.LayoutParams(dp(120), dp(120)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         col.addView(label("Verifica tu edad", 58f, NEON_TEXT, bold = true, center = true).apply { setPadding(0, dp(28), 0, 0) })
-        val pic = artView("dni")
+        val pic = lineArt("dni")
         col.addView(pic, LinearLayout.LayoutParams(MATCH_PARENT, dp(520)).apply { topMargin = dp(24) })
         val msg = label("Gira tu DNI y pasa la PARTE DE ATRÁS por el lector", 32f, NEON_TEXT, bold = true, center = true)
         msg.setPadding(0, dp(24), 0, 0)
@@ -1350,7 +1350,7 @@ class MainActivity : Activity() {
         val arrow = pic
         val anim = bob(pic, 10, 1000)
         col.addView(label("No guardamos ningún dato de tu documento: solo comprobamos la edad", 18f, NEON_SOFT, center = true).apply { setPadding(0, dp(36), 0, 0) })
-        val cancel = pill("Cancelar", Color.argb(60, 255, 255, 255), NEON_TEXT, 26f)
+        val cancel = pill("Cancelar", pal.surface, pal.text, 26f)
         cancel.setPadding(dp(56), dp(22), dp(56), dp(22))
         cancel.setOnClickListener { anim.cancel(); closeAgeCheck() }
         col.addView(cancel, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(40) })
@@ -1441,7 +1441,7 @@ class MainActivity : Activity() {
         col.addView(label(euros(total), 110f, NEON_TEXT, bold = true, center = true))
         val names = lines.groupBy { it.name }.map { (n, ls) -> (if (ls.size > 1) "${ls.size} × " else "") + n }
         col.addView(label(names.joinToString("\n"), 24f, NEON_SOFT, center = true).apply { setPadding(0, dp(8), 0, 0); maxLines = 4 })
-        val pic = artView("pagar")
+        val pic = lineArt("pagar")
         stageArt = pic
         col.addView(pic, LinearLayout.LayoutParams(MATCH_PARENT, dp(330)).apply { topMargin = dp(48) })
         val stage = label("Acerca tu tarjeta o móvil al lector", 38f, NEON_TEXT, bold = true, center = true)
@@ -1450,7 +1450,7 @@ class MainActivity : Activity() {
         col.addView(stage)
         col.addView(label("Pago seguro con tarjeta, Apple Pay o Google Pay", 20f, NEON_SOFT, center = true).apply { setPadding(0, dp(12), 0, 0) })
         arrowAnim = bob(pic, 10, 1100)
-        val cancel = pill("Cancelar", Color.argb(60, 255, 255, 255), NEON_TEXT, 26f)
+        val cancel = pill("Cancelar", pal.surface, pal.text, 26f)
         cancel.setPadding(dp(56), dp(22), dp(56), dp(22))
         cancel.setOnClickListener {
             runner?.cancelRequested?.set(true)
@@ -1468,7 +1468,7 @@ class MainActivity : Activity() {
     private fun onStage(stage: SaleStage, i: Int, n: Int) {
         if (stage == SaleStage.DISPENSING) {
             stageView?.text = if (n > 1) "¡Pago aprobado!\nPreparando producto $i de $n…" else "¡Pago aprobado!\nPreparando tu producto…"
-            if (i == 1) art("mascot")?.let { stageArt?.setImageBitmap(it) } // la mascota "trabajando"
+            if (i == 1) art("mascot")?.let { stageArt?.clearColorFilter(); stageArt?.setImageBitmap(it) } // la mascota "trabajando"
             cancelButton?.visibility = View.GONE
         }
     }
@@ -1544,13 +1544,13 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(20); bottomMargin = dp(16)
             })
             col.addView(label(if (refund.isEmpty()) "Disfrútalo ✦" else sub, if (refund.isEmpty()) 40f else 24f, NEON_SOFT, center = true))
-            val m = artView("mascot_neon")
+            val m = artView("mascot")
             col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(560)).apply { topMargin = dp(24) })
             arrowAnim = bob(m, 14, 1000)
             val tray = LinearLayout(this)
             tray.orientation = LinearLayout.HORIZONTAL
             tray.gravity = Gravity.CENTER
-            tray.addView(artView("recoge"), LinearLayout.LayoutParams(dp(120), dp(120)))
+            tray.addView(lineArt("recoge"), LinearLayout.LayoutParams(dp(120), dp(120)))
             tray.addView(label(if (out.delivered > 1) "Recoge tus productos abajo" else "Recoge tu producto abajo", 28f, NEON_TEXT, bold = true)
                 .apply { setPadding(dp(16), 0, 0, 0) })
             col.addView(tray, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
@@ -1561,7 +1561,7 @@ class MainActivity : Activity() {
             col.addView(label(title, 54f, NEON_TEXT, bold = true, center = true).apply { setPadding(0, dp(40), 0, 0) })
             col.addView(label(sub, 26f, NEON_SOFT, center = true).apply { setPadding(0, dp(20), 0, dp(40)) })
         }
-        val back = pill("Volver", Color.WHITE, Color.parseColor("#2B1FD0"), 26f)
+        val back = pill("Volver", pal.button, pal.buttonText, 26f)
         back.setPadding(dp(64), dp(22), dp(64), dp(22))
         back.setOnClickListener { content.background = null; showStore() }
         col.addView(back, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(36) })
@@ -1651,15 +1651,17 @@ class MainActivity : Activity() {
         art(name)?.let { setImageBitmap(it) }
     }
 
-    /** Fondo de las pantallas de pago: azul electrico a morado noche (igual en todos los estilos). */
-    private fun neonBackground() = android.graphics.drawable.GradientDrawable(
-        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-        intArrayOf(Color.parseColor("#2B1FD0"), Color.parseColor("#3A17B8"), Color.parseColor("#14093F"))
-    )
+    /** Fondo de las pantallas de pago, gracias y +18: el del tema elegido en la web (dia o noche). */
+    private fun neonBackground() = android.graphics.drawable.ColorDrawable(pal.background)
 
-    private val NEON_TEXT = Color.WHITE
-    private val NEON_SOFT = Color.parseColor("#D9D2FF")
-    private val NEON_PINK = Color.parseColor("#FF6FCF")
+    private val NEON_TEXT get() = pal.text
+    private val NEON_SOFT get() = pal.muted
+    private val NEON_PINK get() = pal.accent
+
+    /** Dibujo de lineas pintado del color del texto del tema (blanco en oscuro, oscuro en claro). */
+    private fun lineArt(name: String): ImageView = artView(name).apply {
+        setColorFilter(pal.text, android.graphics.PorterDuff.Mode.SRC_IN)
+    }
 
     /** Logo en vertical a la izquierda (como en las pantallas de "gracias"). */
     private fun verticalLogo(): View? {
@@ -1667,7 +1669,7 @@ class MainActivity : Activity() {
         val img = ImageView(this)
         img.scaleType = ImageView.ScaleType.FIT_CENTER
         Images.load(img, url, Machine.sync, 900)
-        img.setColorFilter(Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+        img.setColorFilter(pal.text, android.graphics.PorterDuff.Mode.SRC_IN)
         img.alpha = 0.92f
         img.rotation = -90f
         return img

@@ -2,18 +2,23 @@ GLOW = '''<defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><
 <feFlood flood-color="{c}"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'''
 def Wf(w=9): return f'fill="none" stroke="#F7F2FF" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"'
 W = Wf()
-def Pf(w=9): return f'fill="none" stroke="#FF6FCF" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"'
+def Pf(w=9): return f'fill="none" stroke="#FFFFFF" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"'
 P = Pf()
-def svg(vb, body, c="#FF4FD8", w=1400):
+def svg(vb, body, c=None, w=1400):
+    # trazo blanco liso, sin brillo: la app lo pinta del color del texto del tema
     x, y, ww, hh = vb
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {ww} {hh}" width="{w}" height="{int(w*hh/ww)}">' + GLOW.format(c=c) + f'<g filter="url(#glow)">{body}</g></svg>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {ww} {hh}" width="{w}" height="{int(w*hh/ww)}">{body}</svg>'
 
 # 1) Dorso del DNI: tarjeta girandose (flecha curva) y la banda MRZ resaltada
 mono = 'font-family="DejaVu Sans Mono, monospace" font-size="34" font-weight="bold" letter-spacing="3" fill="#F7F2FF" stroke="none"'
 dni = f'''
 <rect x="110" y="120" width="560" height="350" rx="34" {W}/>
-<path d="M150 180 L 330 180 M150 225 L 290 225" {Wf(7)} opacity="0.7"/>
-<rect x="470" y="160" width="160" height="110" rx="14" {Wf(7)} opacity="0.7"/>
+<rect x="150" y="160" width="100" height="80" rx="14" {Wf(7)}/>
+<path d="M150 200 L 185 200 M215 200 L 250 200 M185 160 L 185 240 M215 160 L 215 240 M185 185 L 215 185 M185 215 L 215 215" {Wf(5)}/>
+<path d="M285 180 L 430 180 M285 220 L 400 220" {Wf(7)} opacity="0.75"/>
+<rect x="480" y="150" width="140" height="130" rx="14" {Wf(7)}/>
+<circle cx="550" cy="198" r="24" {Wf(6)}/>
+<path d="M505 270 C 510 235 590 235 595 270" {Wf(6)}/>
 <rect x="135" y="315" width="510" height="135" rx="16" {P}/>
 <text x="155" y="352" {mono}>IDESP&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</text>
 <text x="155" y="394" {mono}>&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</text>
