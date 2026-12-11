@@ -416,17 +416,36 @@ class MainActivity : Activity() {
 
     /** Tarjetas que tocan segun la pestana: ofertas primero en "Todo". */
     private sealed class Item {
-        class P(val p: CProduct, val stock: Int) : Item()
+        /** lane != null: tarjeta de un sabor concreto (producto repartido en varios carriles). */
+        class P(val p: CProduct, val stock: Int, val lane: CLane? = null) : Item()
         class O(val o: COffer) : Item()
     }
+
+    /** Un producto en varios carriles sale como una tarjeta por sabor ("Vaper 600 Mango"). */
+    private fun expand(list: List<Pair<CProduct, Int>>): List<Item.P> = list.flatMap { (p, st) ->
+        val vl = catalog.variantLanes(p.id)
+        if (vl.isEmpty()) listOf(Item.P(p, st)) else vl.map { Item.P(p, it.stock, it) }
+    }
+
+    /** Nombre para el cliente: si el sabor ya empieza como el producto se usa tal cual, si no "Producto Sabor". */
+    private fun titleOf(p: CProduct, lane: CLane?): String {
+        if (lane == null) return p.name
+        val v = lane.variant.trim()
+        if (v.isBlank()) return "${p.name} · Carril ${lane.lane}"
+        val first = p.name.trim().substringBefore(' ').lowercase()
+        return if (first.isNotEmpty() && v.lowercase().startsWith(first)) v else "${p.name} $v"
+    }
+
+    private fun laneInCart(p: CProduct, lane: CLane?): Int =
+        if (lane == null) cart[p.id] ?: 0 else prefs[p.id]?.count { it == lane.lane } ?: 0
 
     private fun items(): List<Item> {
         val prods = catalog.visibleProducts()
         val offers = catalog.availableOffers()
         return when (category) {
             OFFERS -> offers.map { Item.O(it) }
-            ALL -> offers.map { Item.O(it) } + prods.map { Item.P(it.first, it.second) }
-            else -> prods.filter { it.first.categoryId == category }.map { Item.P(it.first, it.second) }
+            ALL -> offers.map { Item.O(it) } + expand(prods)
+            else -> expand(prods.filter { it.first.categoryId == category })
         }
     }
 
@@ -669,12 +688,12 @@ class MainActivity : Activity() {
     }
 
     private fun card(item: Item, big: Boolean): View = when (item) {
-        is Item.P -> productCard(item.p, item.stock, big)
+        is Item.P -> productCard(item.p, item.stock, big, item.lane)
         is Item.O -> offerCard(item.o, big)
     }
 
-    private fun productCard(p: CProduct, stock: Int, big: Boolean): View {
-        val inCart = cart[p.id] ?: 0
+    private fun productCard(p: CProduct, stock: Int, big: Boolean, lane: CLane? = null): View {
+        val inCart = laneInCart(p, lane)
         val soldOut = stock - inCart <= 0
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
@@ -684,7 +703,7 @@ class MainActivity : Activity() {
         if (p.adultOnly) img.addView(pill("+18", Color.parseColor("#FF3B30"), Color.WHITE, 16f),
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
         c.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        c.addView(label(p.name, if (big) 32f else 22f, pal.text, bold = true).apply {
+        c.addView(label(titleOf(p, lane), if (big) 32f else 22f, pal.text, bold = true).apply {
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(4), dp(14), dp(4), 0)
@@ -702,8 +721,8 @@ class MainActivity : Activity() {
         bottom.addView(action, if (catalog.visual.allowCart && !soldOut) LinearLayout.LayoutParams(dp(64), dp(64)) else LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         c.addView(bottom)
         if (soldOut) c.alpha = 0.55f else {
-            c.setOnClickListener { showDetail(p, stock) }
-            if (catalog.visual.allowCart) action.setOnClickListener { onProductTap(p, stock) }
+            c.setOnClickListener { showDetail(p, stock, lane) }
+            if (catalog.visual.allowCart) action.setOnClickListener { onProductTap(p, stock, lane) }
         }
         return c
     }
@@ -744,10 +763,10 @@ class MainActivity : Activity() {
 
     private fun rowCard(item: Item): View {
         val (title, price, url, sub) = when (item) {
-            is Item.P -> listOf(item.p.name, euros(item.p.price), item.p.imageUrl, if (item.p.adultOnly) "+18" else item.p.description)
+            is Item.P -> listOf(titleOf(item.p, item.lane), euros(item.p.price), item.p.imageUrl, if (item.p.adultOnly) "+18" else item.p.description)
             is Item.O -> listOf(item.o.name, euros(item.o.price), item.o.imageUrl, "Oferta")
         }
-        val stockLeft = if (item is Item.P) item.stock - (cart[item.p.id] ?: 0) else 1
+        val stockLeft = if (item is Item.P) item.stock - laneInCart(item.p, item.lane) else 1
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
         r.gravity = Gravity.CENTER_VERTICAL
@@ -770,7 +789,7 @@ class MainActivity : Activity() {
         if (stockLeft <= 0) r.alpha = 0.55f
         else r.setOnClickListener {
             when (item) {
-                is Item.P -> showDetail(item.p, item.stock)
+                is Item.P -> showDetail(item.p, item.stock, item.lane)
                 is Item.O -> addPack(item.o)
             }
         }
@@ -779,7 +798,7 @@ class MainActivity : Activity() {
 
     private fun thumb(item: Item): View {
         val (title, url) = when (item) {
-            is Item.P -> item.p.name to item.p.imageUrl
+            is Item.P -> titleOf(item.p, item.lane) to item.p.imageUrl
             is Item.O -> item.o.name to item.o.imageUrl
         }
         return imageBox(url, title, 20)
@@ -834,24 +853,27 @@ class MainActivity : Activity() {
 
     private fun cartPrice() = es.primeplug.vending.core.priceAll(catalog, cart, packMap())
 
-    private fun onProductTap(p: CProduct, stock: Int) {
+    private fun onProductTap(p: CProduct, stock: Int, fixed: CLane? = null) {
         if (busy) return
+        // con tarjeta de sabor no se pregunta: ya se sabe el carril
+        val pick: ((Int) -> Unit) -> Unit = { f -> if (fixed != null) f(fixed.lane) else chooseVariant(p, null, f) }
         if (!catalog.visual.allowCart) {
-            chooseVariant(p, null) { lane -> buy(mapOf(p.id to 1), null, emptyMap(), mapOf(p.id to listOf(lane))) }
+            pick { lane -> buy(mapOf(p.id to 1), null, emptyMap(), mapOf(p.id to listOf(lane))) }
             return
         }
         val inCart = cart[p.id] ?: 0
+        val title = titleOf(p, fixed)
         when {
-            inCart >= stock -> toast("No quedan más unidades de ${p.name}")
+            laneInCart(p, fixed) >= stock -> toast("No quedan más unidades de $title")
             cartCount() >= catalog.visual.maxCartItems -> toast("Máximo ${catalog.visual.maxCartItems} productos por compra")
-            else -> chooseVariant(p, null) { lane ->
+            else -> pick { lane ->
                 val before = prefsSnapshot()
                 if (catalog.variantLanes(p.id).isNotEmpty()) prefs.getOrPut(p.id) { mutableListOf() }.add(lane)
                 cart[p.id] = inCart + 1
                 if (!cartFits()) {
                     if (inCart == 0) cart.remove(p.id) else cart[p.id] = inCart
                     prefs.clear(); before.forEach { (k, v) -> prefs[k] = v.toMutableList() }
-                    toast("No quedan más unidades de ${p.name}")
+                    toast("No quedan más unidades de $title")
                 } else showStore()
             }
         }
@@ -917,9 +939,9 @@ class MainActivity : Activity() {
         detailLayer = null
     }
 
-    private fun showDetail(p: CProduct, stock: Int) {
+    private fun showDetail(p: CProduct, stock: Int, fixed: CLane? = null) {
         closeDetail()
-        val left = stock - (cart[p.id] ?: 0)
+        val left = stock - laneInCart(p, fixed)
         var qty = 1
         val layer = FrameLayout(this)
         layer.setBackgroundColor(pal.background)
@@ -943,15 +965,15 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(16), dp(16), dp(16), dp(16)) })
         col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(24) })
 
-        col.addView(label(p.name, 48f, pal.text, bold = true).apply { setPadding(0, dp(28), 0, 0) })
+        col.addView(label(titleOf(p, fixed), 48f, pal.text, bold = true).apply { setPadding(0, dp(28), 0, 0) })
         if (p.description.isNotBlank()) col.addView(label(p.description, 24f, pal.muted).apply { setPadding(0, dp(8), 0, 0) })
         val cat = catalog.categories.firstOrNull { it.id == p.categoryId }?.name
         if (cat != null) col.addView(label(cat.uppercase(), 16f, pal.accent, bold = true).apply { letterSpacing = 0.08f; setPadding(0, dp(12), 0, 0) })
 
         // sabores (si los hay)
-        var chosen = ANY_LANE
+        var chosen = fixed?.lane ?: ANY_LANE
         val vopts = variantsLeft(p.id)
-        if (vopts.isNotEmpty()) {
+        if (vopts.isNotEmpty() && fixed == null) {
             col.addView(label("Sabor", 18f, pal.muted, bold = true).apply { setPadding(0, dp(20), 0, dp(8)) })
             val chips = LinearLayout(this)
             chips.orientation = LinearLayout.HORIZONTAL
