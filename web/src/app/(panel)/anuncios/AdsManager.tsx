@@ -13,7 +13,7 @@ const SLOTS = [
   { key: "ambos", label: "Los dos" },
 ];
 
-export function AdsManager({ ads, blobEnabled }: { ads: Ad[]; blobEnabled: boolean }) {
+export function AdsManager({ ads, blobEnabled }: { ads: Ad[]; blobEnabled: boolean | "client" | "server" }) {
   const [pending, start] = useTransition();
   const active = ads.filter((a) => a.active);
   const total = active.reduce((s, a) => s + (a.kind === "video" ? 15 : a.duration_s), 0);

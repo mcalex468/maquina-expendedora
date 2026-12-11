@@ -26,7 +26,7 @@ export function OfferForm({
   action: (f: FormData) => void;
   offer: O;
   products: P[];
-  blobEnabled: boolean;
+  blobEnabled: boolean | "client" | "server";
 }) {
   const [items, setItems] = useState<{ productId: number; qty: number }[]>(
     offer?.items.map((i) => ({ productId: i.product_id, qty: i.qty })) ?? [{ productId: 0, qty: 1 }]

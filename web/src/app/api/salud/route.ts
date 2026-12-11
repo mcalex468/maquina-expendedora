@@ -15,7 +15,7 @@ export async function GET() {
   return NextResponse.json({
     variablesDeBaseDeDatos: vars.length ? vars : "NINGUNA (falta conectar Neon o hacer Redeploy)",
     baseDeDatos: db,
-    blob: process.env.BLOB_READ_WRITE_TOKEN ? "conectado" : "no conectado",
+    blob: process.env.BLOB_READ_WRITE_TOKEN ? "conectado" : process.env.BLOB_STORE_ID ? "conectado (sin token: subidas de hasta 4 MB)" : "no conectado",
     region: process.env.VERCEL_REGION ?? "local",
   });
 }

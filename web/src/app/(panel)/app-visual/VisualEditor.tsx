@@ -22,7 +22,7 @@ export function VisualEditor({
   products: PP[];
   categories: string[];
   ads: { url: string; kind: string; slot: string }[];
-  blobEnabled: boolean;
+  blobEnabled: boolean | "client" | "server";
 }) {
   const [v, setV] = useState<AppVisual>(initial);
   const [night, setNight] = useState(false);
@@ -429,7 +429,7 @@ function ImageField({
   hint: string;
   value: string;
   onChange: (u: string) => void;
-  blobEnabled: boolean;
+  blobEnabled: boolean | "client" | "server";
 }) {
   return (
     <div className="flex flex-wrap items-center gap-4">

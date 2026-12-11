@@ -4,6 +4,7 @@ import { machines } from "@/lib/data";
 import { readVisual } from "@/lib/themes";
 import { PageHeader } from "@/components/ui";
 import { AdsManager, type Ad } from "./AdsManager";
+import { blobMode } from "@/lib/blob";
 
 export default async function AnunciosPage() {
   await requireSection("anuncios");
@@ -18,7 +19,7 @@ export default async function AnunciosPage() {
         title="Anuncios"
         subtitle={`Imágenes y vídeos que se muestran a pantalla completa cuando nadie toca la máquina (tras ${idle} s; se cambia en App visual). Van rotando en este orden.`}
       />
-      <AdsManager ads={ads} blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN} />
+      <AdsManager ads={ads} blobEnabled={blobMode()} />
     </>
   );
 }

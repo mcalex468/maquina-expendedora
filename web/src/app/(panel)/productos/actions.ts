@@ -10,7 +10,7 @@ import { changed } from "@/lib/changed";
 const num = (v: FormDataEntryValue | null) => Number(String(v ?? "").replace(",", ".").trim());
 
 async function uploadImage(file: File): Promise<string> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
     throw new Error("Para subir fotos hay que conectar un Blob store en Vercel (Storage). Mientras tanto, pega la URL de la imagen.");
   }
   if (!file.type.startsWith("image/")) throw new Error("El archivo debe ser una imagen");

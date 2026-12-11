@@ -7,6 +7,8 @@ import { DAYS, WEEK } from "@/lib/format";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Icon } from "@/components/Icon";
 import { deleteProduct, saveProduct } from "../actions";
+import { blobMode } from "@/lib/blob";
+import { ProductImage } from "./ProductImage";
 
 export default async function ProductoPage({
   params,
@@ -22,7 +24,6 @@ export default async function ProductoPage({
   const [cats, all] = await Promise.all([categories(), products()]);
   const p = isNew ? null : all.find((x) => String(x.id) === id);
   if (!isNew && !p) notFound();
-  const hasBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
 
   return (
     <>
@@ -79,30 +80,7 @@ export default async function ProductoPage({
           </select>
         </div>
 
-        <div className="grid items-start gap-4 sm:grid-cols-[96px_1fr]">
-          <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-canvas">
-            {p?.image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.image_url} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <Icon name="image" size={26} className="text-ink-4" />
-            )}
-          </div>
-          <div className="space-y-2">
-            <label className="label">Foto</label>
-            <input
-              type="file"
-              name="image_file"
-              accept="image/*"
-              disabled={!hasBlob}
-              className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-black/[0.05] file:px-4 file:py-2 file:text-[13px] file:font-medium file:text-ink"
-            />
-            {!hasBlob && (
-              <p className="text-[12px] text-ink-4">Para subir fotos hay que conectar un Blob store en Vercel. Mientras, puedes pegar una URL:</p>
-            )}
-            <input name="image_url" defaultValue={p?.image_url} className="input" placeholder="https://... (URL de la imagen)" />
-          </div>
-        </div>
+        <ProductImage initial={p?.image_url ?? ""} mode={blobMode()} />
 
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2 text-sm">

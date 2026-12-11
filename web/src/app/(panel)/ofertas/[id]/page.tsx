@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { deleteOffer, saveOffer } from "../actions";
 import { OfferForm } from "./OfferForm";
+import { blobMode } from "@/lib/blob";
 
 export default async function OfertaPage({
   params,
@@ -40,7 +41,7 @@ export default async function OfertaPage({
         action={saveOffer}
         offer={o}
         products={prods.map((p) => ({ id: p.id, name: p.name, price: p.price }))}
-        blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
+        blobEnabled={blobMode()}
       />
       {o && (
         <form action={deleteOffer} className="mt-6">

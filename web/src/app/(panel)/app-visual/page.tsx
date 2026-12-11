@@ -5,6 +5,7 @@ import { query } from "@/lib/db";
 import { readVisual } from "@/lib/themes";
 import { Empty, PageHeader } from "@/components/ui";
 import { VisualEditor } from "./VisualEditor";
+import { blobMode } from "@/lib/blob";
 
 export default async function AppVisualPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   await requireSection("appvisual");
@@ -51,7 +52,7 @@ export default async function AppVisualPage({ searchParams }: { searchParams: Pr
         products={products}
         categories={cats.map((c) => c.name)}
         ads={firstAd}
-        blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
+        blobEnabled={blobMode()}
       />
     </>
   );
