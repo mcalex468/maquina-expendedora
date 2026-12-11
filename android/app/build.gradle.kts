@@ -12,8 +12,8 @@ android {
         minSdk = 24
         // La placa lleva Android 11 (API 30)
         targetSdk = 30
-        versionCode = 17
-        versionName = "0.6.0"
+        versionCode = 18
+        versionName = "0.7.0"
     }
 
     // Llave de depuración fija: así cada APK nuevo se instala encima del anterior

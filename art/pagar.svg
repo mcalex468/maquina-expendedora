@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 110 800 460" width="1400" height="805"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7" result="b"/>
+<feFlood flood-color="#FF4FD8"/><feComposite in2="b" operator="in" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#glow)">
+<rect x="120" y="150" width="230" height="400" rx="36" fill="none" stroke="#F7F2FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M200 185 L 270 185" fill="none" stroke="#F7F2FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="235" cy="505" r="14" fill="none" stroke="#F7F2FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="165" y="260" width="150" height="100" rx="14" fill="none" stroke="#FF6FCF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M185 300 L 240 300 M185 325 L 215 325" fill="none" stroke="#FF6FCF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 300 C 440 330 440 370 410 400" fill="none" stroke="#FF6FCF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M450 270 C 500 320 500 380 450 430" fill="none" stroke="#FF6FCF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M490 240 C 560 310 560 390 490 460" fill="none" stroke="#FF6FCF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="600" y="210" width="220" height="300" rx="28" fill="none" stroke="#F7F2FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="635" y="250" width="150" height="90" rx="12" fill="none" stroke="#F7F2FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M650 395 C 680 380 740 380 770 395" fill="none" stroke="#F7F2FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M670 425 C 690 415 730 415 750 425" fill="none" stroke="#F7F2FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="710" cy="460" r="8" fill="none" stroke="#F7F2FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</g></svg>
