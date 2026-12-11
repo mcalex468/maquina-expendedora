@@ -210,10 +210,11 @@ class MainActivity : Activity() {
     private val idleCheck = object : Runnable {
         override fun run() {
             val idleMs = catalog.visual.idleSeconds * 1000L
-            if (!busy && adsLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
+            if (!busy && adsLayer == null && ageLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
                 closeDetail()
                 closeCartSheet()
                 closeChooser()
+                closeAgeCheck()
                 if (!cartEmpty()) {
                     clearCart()
                     showStore()
@@ -1296,13 +1297,115 @@ class MainActivity : Activity() {
         }
         val (lines, total) = built
         if (lines.any { it.adultOnly }) {
-            AlertDialog.Builder(this)
-                .setTitle("Productos para mayores de 18 años")
-                .setMessage("Tu compra incluye productos solo para mayores de edad.\n¿Confirmas que tienes 18 años o más?")
-                .setPositiveButton("Sí, soy mayor de edad") { _, _ -> startOrder(lines, total) }
-                .setNegativeButton("No", null)
-                .show()
+            if (Machine.store.config.idPort.isBlank()) {
+                // sin lector de DNI: se pregunta
+                AlertDialog.Builder(this)
+                    .setTitle("Productos para mayores de 18 años")
+                    .setMessage("Tu compra incluye productos solo para mayores de edad.\n¿Confirmas que tienes 18 años o más?")
+                    .setPositiveButton("Sí, soy mayor de edad") { _, _ -> startOrder(lines, total) }
+                    .setNegativeButton("No", null)
+                    .show()
+            } else showAgeCheck(lines, total)
         } else startOrder(lines, total)
+    }
+
+    // ---------------------------------------------------------------- verificacion de edad (lector de DNI)
+    private var ageLayer: FrameLayout? = null
+    private var ageTimeout: Runnable? = null
+
+    private fun closeAgeCheck() {
+        Machine.idReader.stop()
+        ageTimeout?.let { ui.removeCallbacks(it) }
+        ageTimeout = null
+        ageLayer?.let { root.removeView(it) }
+        ageLayer = null
+    }
+
+    /**
+     * Pide pasar el DNI o pasaporte por el lector. Con la fecha de nacimiento de la MRZ calcula la edad.
+     * No se guarda ni se envia ningun dato del documento.
+     */
+    private fun showAgeCheck(lines: List<OrderLine>, total: Double) {
+        closeAgeCheck()
+        val layer = FrameLayout(this)
+        layer.setBackgroundColor(pal.background)
+        layer.isClickable = true
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER
+        col.setPadding(dp(56), dp(56), dp(56), dp(56))
+        val badge = label("+18", 64f, Color.WHITE, bold = true, center = true)
+        badge.background = rounded(Color.parseColor("#FF3B30"), 90)
+        col.addView(badge, LinearLayout.LayoutParams(dp(180), dp(180)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        col.addView(label("Verifica tu edad", 54f, pal.text, bold = true, center = true).apply { setPadding(0, dp(40), 0, 0) })
+        val msg = label("Pasa el dorso de tu DNI (o la página de datos del pasaporte) por el lector", 28f, pal.muted, center = true)
+        msg.setPadding(0, dp(20), 0, 0)
+        col.addView(msg)
+        val arrow = label("↓", 80f, pal.accent, bold = true, center = true)
+        arrow.setPadding(0, dp(40), 0, 0)
+        col.addView(arrow)
+        val anim = ValueAnimator.ofFloat(0f, dp(24).toFloat()).apply {
+            duration = 700
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { arrow.translationY = it.animatedValue as Float }
+            start()
+        }
+        col.addView(label("No guardamos ningún dato de tu documento", 18f, pal.muted, center = true).apply { setPadding(0, dp(40), 0, 0) })
+        val cancel = pill("Cancelar", pal.surface, pal.text, 26f)
+        cancel.setPadding(dp(56), dp(22), dp(56), dp(22))
+        cancel.setOnClickListener { anim.cancel(); closeAgeCheck() }
+        col.addView(cancel, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(48) })
+        layer.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(layer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        ageLayer = layer
+
+        val t = Runnable {
+            anim.cancel()
+            closeAgeCheck()
+            toast("Tiempo agotado. Vuelve a intentarlo cuando quieras.")
+        }
+        ageTimeout = t
+        ui.postDelayed(t, 45_000)
+
+        Machine.idReader.start(onRead = { r ->
+            ui.post {
+                if (ageLayer !== layer) return@post
+                val today = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Madrid"))
+                val age = es.primeplug.vending.protocol.Mrz.age(r.birthYmd, today)
+                val expired = es.primeplug.vending.protocol.Mrz.expired(r.expiryYmd, today)
+                when {
+                    age < 18 -> {
+                        Machine.log.log("DNI", "Verificación: menor de edad, venta bloqueada")
+                        msg.text = "Lo sentimos: estos productos son solo para mayores de 18 años."
+                        msg.setTextColor(Color.parseColor("#FF3B30"))
+                        arrow.visibility = View.GONE
+                        ui.postDelayed({ if (ageLayer === layer) { anim.cancel(); closeAgeCheck() } }, 4000)
+                        Machine.idReader.stop()
+                    }
+                    expired && Machine.store.config.idRejectExpired -> {
+                        msg.text = "Tu documento está caducado. Prueba con otro."
+                    }
+                    else -> {
+                        Machine.log.log("DNI", "Verificación: mayor de edad")
+                        anim.cancel()
+                        closeAgeCheck()
+                        startOrder(lines, total)
+                    }
+                }
+            }
+        }, onInvalid = {
+            ui.post {
+                if (ageLayer === layer) msg.text = "No se ha podido leer. Pasa el dorso del documento otra vez, despacio."
+            }
+        }, onError = { e ->
+            ui.post {
+                if (ageLayer !== layer) return@post
+                msg.text = "$e. Avisa al responsable de la máquina."
+                msg.setTextColor(Color.parseColor("#FF3B30"))
+            }
+        })
+        // lecturas que no se entienden: el lector manda algo pero no es una MRZ valida
     }
 
     private fun startOrder(lines: List<OrderLine>, total: Double) {

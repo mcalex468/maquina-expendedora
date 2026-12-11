@@ -7,6 +7,7 @@ import es.primeplug.vending.data.FileLogger
 import es.primeplug.vending.data.SyncManager
 import es.primeplug.vending.data.Store
 import es.primeplug.vending.hw.DevicePortOpener
+import es.primeplug.vending.hw.IdReader
 import es.primeplug.vending.hw.LedController
 import es.primeplug.vending.hw.MdbLink
 import es.primeplug.vending.hw.MotorLink
@@ -40,7 +41,8 @@ object Machine {
         private set
     lateinit var leds: LedController
         private set
-    const val VERSION = "0.5.3"
+    val idReader: IdReader by lazy { IdReader({ store.config.idPort }, 115200, log) }
+    const val VERSION = "0.6.0"
     private var initialized = false
 
     @Synchronized

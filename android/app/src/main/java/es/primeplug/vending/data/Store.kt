@@ -35,7 +35,11 @@ data class Config(
     /** Tira LED (controlador TongLai). Probado: /dev/ttyS0 a 9600. Vacio = no tocar las luces. */
     var ledPort: String = "/dev/ttyS0",
     /** Abrir esta app al encender la maquina. */
-    var autoStart: Boolean = true
+    var autoStart: Boolean = true,
+    /** Lector de DNI ZD6800R (115200). Vacio = no hay lector: se pregunta si es mayor de edad. */
+    var idPort: String = "/dev/ttyS3",
+    /** No aceptar documentos caducados. */
+    var idRejectExpired: Boolean = false
 )
 
 /**
@@ -114,6 +118,8 @@ class Store(private val dir: File) {
             c.deviceToken = o.optString("clave_maquina", c.deviceToken)
             c.ledPort = o.optString("puerto_luces", c.ledPort)
             c.autoStart = o.optBoolean("arranque_automatico", c.autoStart)
+            c.idPort = o.optString("puerto_dni", c.idPort)
+            c.idRejectExpired = o.optBoolean("dni_rechazar_caducado", c.idRejectExpired)
         } catch (e: Exception) {
             // fichero roto: valores por defecto
         }
@@ -132,6 +138,7 @@ class Store(private val dir: File) {
             .put("servidor", c.serverUrl).put("clave_maquina", c.deviceToken)
             .put("puerto_luces", c.ledPort)
             .put("arranque_automatico", c.autoStart)
+            .put("puerto_dni", c.idPort).put("dni_rechazar_caducado", c.idRejectExpired)
         atomicWrite(configFile, o.toString(2))
     }
 
