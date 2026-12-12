@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSection } from "@/lib/auth";
-import { KINDS, listIncidents } from "@/lib/incidents";
+import { KINDS, listIncidents, salesByRef } from "@/lib/incidents";
 import { getNotify, mask } from "@/lib/notify";
 import { euros, fecha } from "@/lib/format";
 import { Badge, Empty, PageHeader } from "@/components/ui";
@@ -14,6 +14,13 @@ export default async function IncidenciasPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const all = sp.todas === "1";
   const [rows, n] = await Promise.all([listIncidents(!all), user.role === "admin" ? getNotify() : null]);
+  const sales = await salesByRef(rows.map((r) => r.order_ref ?? ""));
+  const RES: Record<string, [string, string]> = {
+    OK: ["✅", "cayó (sensor)"],
+    REFUND_PENDING: ["❌", "NO cayó · cobrado, devolver"],
+    REFUNDED: ["↩️", "NO cayó · ya devuelto"],
+    DISPENSE_FAILED: ["❌", "NO cayó · no cobrado"],
+  };
   return (
     <div className="space-y-6">
       <PageHeader
@@ -48,6 +55,19 @@ export default async function IncidenciasPage({ searchParams }: { searchParams: 
                 {Number(r.amount) > 0 && <span className="ml-2 text-sys-red">{euros(Number(r.amount))} cobrado</span>}
               </div>
               {r.message && <p className="text-[14px] text-ink-2">{r.message}</p>}
+              {r.order_ref && sales.get(r.order_ref) && (
+                <div className="rounded-xl bg-black/[0.03] px-4 py-3 text-[13px]">
+                  <div className="mb-1 font-medium text-ink-2">Lo que registró la máquina en esta compra:</div>
+                  {sales.get(r.order_ref)!.map((l, i) => (
+                    <div key={i} className="flex flex-wrap gap-x-2">
+                      <span>{RES[l.result]?.[0] ?? "•"}</span>
+                      <span className="font-medium">{l.product_name || "Producto"}</span>
+                      <span className="text-ink-4">carril {l.lane ?? "?"} · {euros(Number(l.price))}</span>
+                      <span className={l.result === "OK" ? "text-sys-green" : "text-sys-red"}>{RES[l.result]?.[1] ?? l.result}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-3">
                 {r.contact && <span>Contacto: <b className="text-ink">{r.contact}</b></span>}
                 {r.order_ref && <span>Pedido: {r.order_ref.slice(0, 12)}</span>}

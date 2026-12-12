@@ -80,3 +80,19 @@ export async function listIncidents(onlyOpen: boolean, limit = 100) {
       ORDER BY i.created_at DESC LIMIT ${Number(limit)}`
   );
 }
+
+export type SaleLine = { order_ref: string; product_name: string; lane: number | null; price: string; result: string; created_at: string };
+
+/** Lo que registro la maquina (sensor de caida) para cada compra, para comparar con lo que dice el cliente. */
+export async function salesByRef(refs: string[]): Promise<Map<string, SaleLine[]>> {
+  const map = new Map<string, SaleLine[]>();
+  const uniq = [...new Set(refs.filter(Boolean))];
+  if (!uniq.length) return map;
+  const rows = await query<SaleLine>(
+    `SELECT coalesce(order_ref, client_id) AS order_ref, product_name, lane, price::text, result, created_at
+       FROM sales WHERE order_ref = ANY($1) OR client_id = ANY($1) ORDER BY id`,
+    [uniq]
+  );
+  for (const r of rows) map.set(r.order_ref, [...(map.get(r.order_ref) ?? []), r]);
+  return map;
+}
