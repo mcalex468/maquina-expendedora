@@ -12,6 +12,9 @@ export default async function ImportarPage() {
       />
       {user.role === "admin" ? (
         <div className="space-y-6">
+          <div className="card max-w-xl border border-sys-red/40 text-[14px] text-ink-2">
+            <b className="text-sys-red">Cuidado:</b> estos botones vuelven a poner el catálogo de diciembre tal cual (un solo producto por vaper, precios y carriles). Si ya has separado los vapers por sabor o has cambiado precios a mano, <b>no los pulses</b>: perderías esos cambios.
+          </div>
           <ImportButton />
           <ImportButton test />
         </div>
