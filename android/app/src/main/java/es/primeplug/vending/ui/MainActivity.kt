@@ -858,7 +858,7 @@ class MainActivity : Activity() {
     private fun onProductTap(p: CProduct, stock: Int, fixed: CLane? = null) {
         if (busy) return
         // con tarjeta de sabor no se pregunta: ya se sabe el carril
-        val pick: ((Int) -> Unit) -> Unit = { f -> if (fixed != null) f(fixed.lane) else chooseVariant(p, null, f) }
+        val pick: ((Int) -> Unit) -> Unit = { f -> if (fixed != null) f(fixed.lane) else chooseVariant(p, null, false, f) }
         if (!catalog.visual.allowCart) {
             pick { lane -> buy(mapOf(p.id to 1), null, emptyMap(), mapOf(p.id to listOf(lane))) }
             return
