@@ -1552,23 +1552,14 @@ class MainActivity : Activity() {
         content.removeAllViews()
         content.background = neonBackground()
         val frame = FrameLayout(this)
-        if (good) verticalLogo()?.let { logo ->
-            // logo en vertical pegado a la izquierda
-            val h = resources.displayMetrics.heightPixels
-            frame.addView(logo, FrameLayout.LayoutParams((h * 0.55f).toInt(), dp(150), Gravity.CENTER_VERTICAL or Gravity.START).apply {
-                leftMargin = -((h * 0.55f).toInt() - dp(150)) / 2 + dp(10)
-            })
-        }
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.gravity = Gravity.CENTER
-        col.setPadding(if (good) dp(170) else dp(56), dp(56), dp(56), dp(56))
+        col.setPadding(dp(56), dp(56), dp(56), dp(56))
         if (good) {
             col.addView(label(if (refund.isEmpty()) "¡Gracias por" else "Recoge tus", 72f, NEON_TEXT, bold = true, center = true))
             col.addView(label(if (refund.isEmpty()) "tu compra!" else "productos", 72f, NEON_TEXT, bold = true, center = true))
-            col.addView(View(this).apply { background = rounded(NEON_TEXT, 3) }, LinearLayout.LayoutParams(dp(420), dp(6)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(20); bottomMargin = dp(16)
-            })
+            col.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
             col.addView(label(if (refund.isEmpty()) "Disfrútalo ✦" else sub, if (refund.isEmpty()) 40f else 24f, NEON_SOFT, center = true))
             val m = artView("mascota_gracias")
             col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(560)).apply { topMargin = dp(24) })
