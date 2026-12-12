@@ -1364,15 +1364,17 @@ class MainActivity : Activity() {
         badge.background = rounded(Color.parseColor("#FF3B30"), 60)
         col.addView(badge, LinearLayout.LayoutParams(dp(120), dp(120)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         col.addView(label("Verifica tu edad", 58f, NEON_TEXT, bold = true, center = true).apply { setPadding(0, dp(28), 0, 0) })
+        val mascot = artView("mascota_dni")
+        col.addView(mascot, LinearLayout.LayoutParams(MATCH_PARENT, dp(420)).apply { topMargin = dp(20) })
         val pic = lineArt("dni")
-        col.addView(pic, LinearLayout.LayoutParams(MATCH_PARENT, dp(520)).apply { topMargin = dp(24) })
+        col.addView(pic, LinearLayout.LayoutParams(MATCH_PARENT, dp(300)).apply { topMargin = dp(12) })
         val msg = label("Gira tu DNI y pasa la PARTE DE ATRÁS por el lector", 32f, NEON_TEXT, bold = true, center = true)
         msg.setPadding(0, dp(24), 0, 0)
         col.addView(msg)
         col.addView(label("La cara de las letras <<<.  También vale el pasaporte (página de la foto).", 22f, NEON_SOFT, center = true)
             .apply { setPadding(0, dp(14), 0, 0) })
         val arrow = pic
-        val anim = bob(pic, 10, 1000)
+        val anim = bob(mascot, 12, 1000)
         col.addView(label("No guardamos ningún dato de tu documento: solo comprobamos la edad", 18f, NEON_SOFT, center = true).apply { setPadding(0, dp(36), 0, 0) })
         val cancel = pill("Cancelar", pal.surface, pal.text, 26f)
         cancel.setPadding(dp(56), dp(22), dp(56), dp(22))
@@ -1492,7 +1494,7 @@ class MainActivity : Activity() {
     private fun onStage(stage: SaleStage, i: Int, n: Int) {
         if (stage == SaleStage.DISPENSING) {
             stageView?.text = if (n > 1) "¡Pago aprobado!\nPreparando producto $i de $n…" else "¡Pago aprobado!\nPreparando tu producto…"
-            if (i == 1) art("mascot")?.let { stageArt?.clearColorFilter(); stageArt?.setImageBitmap(it) } // la mascota "trabajando"
+            if (i == 1) art("mascota_gracias")?.let { stageArt?.clearColorFilter(); stageArt?.setImageBitmap(it) } // la mascota "trabajando"
             cancelButton?.visibility = View.GONE
         }
     }
@@ -1568,7 +1570,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(20); bottomMargin = dp(16)
             })
             col.addView(label(if (refund.isEmpty()) "Disfrútalo ✦" else sub, if (refund.isEmpty()) 40f else 24f, NEON_SOFT, center = true))
-            val m = artView("mascot")
+            val m = artView("mascota_gracias")
             col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(560)).apply { topMargin = dp(24) })
             arrowAnim = bob(m, 14, 1000)
             val tray = LinearLayout(this)
