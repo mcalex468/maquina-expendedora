@@ -92,20 +92,27 @@ fun buildLines(
 ): Pair<List<OrderLine>, Double>? {
     val stock = catalog.lanes.filter { it.enabled }.associate { it.lane to it.stock }.toMutableMap()
     val pending = prefs.mapValues { it.value.toMutableList() }
-    fun take(pid: Int): Int? {
+    /** pack = true: en un pack elegido por el cliente vale un carril de un producto con el mismo codigo. */
+    fun allowed(pid: Int, pack: Boolean): Set<Int> =
+        (if (pack) catalog.packLanes(pid).map { it.lane } else emptyList()).ifEmpty {
+            catalog.lanes.filter { it.enabled && it.product.id == pid }.map { it.lane }
+        }.toSet()
+
+    fun take(pid: Int, pack: Boolean = false): Int? {
+        val ok = allowed(pid, pack)
         // primero el sabor que eligio el cliente
         val q = pending[pid]
         if (q != null && q.isNotEmpty()) {
             val want = q.removeAt(0)
             if (want != ANY_LANE) {
-                if ((stock[want] ?: 0) > 0 && catalog.lanes.any { it.lane == want && it.enabled && it.product.id == pid }) {
+                if ((stock[want] ?: 0) > 0 && want in ok) {
                     stock[want] = (stock[want] ?: 0) - 1
                     return want
                 }
                 return null // el sabor elegido ya no queda
             }
         }
-        val lane = catalog.lanes.filter { it.enabled && it.product.id == pid && (stock[it.lane] ?: 0) > 0 }
+        val lane = catalog.lanes.filter { it.enabled && it.lane in ok && (stock[it.lane] ?: 0) > 0 }
             .maxByOrNull { stock[it.lane] ?: 0 } ?: return null
         stock[lane.lane] = (stock[lane.lane] ?: 0) - 1
         return lane.lane
@@ -113,23 +120,24 @@ fun buildLines(
     val unit = { pid: Int -> catalog.product(pid)?.price ?: 0.0 }
     val lines = mutableListOf<OrderLine>()
 
-    fun addOffer(o: COffer): Boolean {
+    fun addOffer(o: COffer, pack: Boolean = false): Boolean {
         val parts = o.items.flatMap { (pid, q) -> List(q) { pid } }
         val regular = parts.sumOf(unit)
         var assigned = 0.0
         for ((i, pid) in parts.withIndex()) {
-            val lane = take(pid) ?: return false
-            val p = catalog.product(pid) ?: return false
+            val lane = take(pid, pack) ?: return false
+            // el producto real es el del carril (puede ser otro sabor con el mismo codigo)
+            val p = catalog.lanes.firstOrNull { it.lane == lane }?.product ?: catalog.product(pid) ?: return false
             val share = if (i == parts.lastIndex) round2(o.price - assigned)
             else round2(if (regular > 0) o.price * unit(pid) / regular else o.price / parts.size)
             assigned = round2(assigned + share)
-            lines.add(OrderLine(lane, pid, p.name, share, p.adultOnly, o.id))
+            lines.add(OrderLine(lane, p.id, p.name, share, p.adultOnly, o.id))
         }
         return true
     }
 
-    if (directOffer != null && !addOffer(directOffer)) return null
-    for ((o, n) in packs) repeat(n) { if (!addOffer(o)) return null }
+    if (directOffer != null && !addOffer(directOffer, pack = true)) return null
+    for ((o, n) in packs) repeat(n) { if (!addOffer(o, pack = true)) return null }
     // Con packs no se aplica el descuento por cantidad (no acumulable)
     val price = priceCart(cart, unit, catalog.offers, if (directOffer == null && packs.isEmpty()) catalog.qtyDiscount else null)
     val left = cart.filterValues { it > 0 }.toMutableMap()

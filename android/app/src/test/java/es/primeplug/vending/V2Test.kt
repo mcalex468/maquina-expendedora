@@ -107,6 +107,28 @@ class V2Test {
         assertNull(buildLines(c, mapOf(1 to 1), null, mapOf(pack8 to 3)))
     }
 
+    @Test fun packs_eligen_entre_productos_con_el_mismo_codigo() {
+        // Dos vapers distintos (id 4 Mango y id 5 Fresa) con el mismo codigo 203, un carril cada uno
+        val j = json.replace(
+            "{\"lane\":303,\"enabled\":true,\"capacity\":9,\"stock\":2,\"product\":{\"id\":4,\"code\":\"203\",\"name\":\"Oxbar\"",
+            "{\"lane\":303,\"enabled\":true,\"capacity\":9,\"stock\":2,\"product\":{\"id\":5,\"code\":\"203\",\"name\":\"Oxbar Fresa\"")
+            .replace("\"hiddenDays\":[5]", "\"hiddenDays\":[]") // que no dependa del dia en que se ejecuta
+        val c = Catalog.parse(j)
+        assertTrue(c.variantLanes(4).isEmpty()) // como producto suelto: una tarjeta cada uno
+        assertEquals(listOf(203, 303), c.packLanes(4, 1).map { it.lane })
+        assertEquals("Oxbar Fresa", c.laneLabel(c.lanes.first { it.lane == 303 }))
+        val pack8 = c.offers.first { it.id == 8 }
+        // el pack lleva el producto 4, el cliente elige el carril 303 (Fresa)
+        val (lines, _) = buildLines(c, emptyMap(), null, mapOf(pack8 to 1), mapOf(4 to listOf(303)))!!
+        val vaper = lines.first { it.lane == 303 }
+        assertEquals(5, vaper.productId)
+        assertEquals("Oxbar Fresa", vaper.name)
+        // suelto (sin pack) no puede salir del carril de otro producto
+        assertNull(buildLines(c, mapOf(4 to 1), prefs = mapOf(4 to listOf(303))))
+        // stock del pack = suma de los dos (1 + 2)
+        assertEquals(3, c.packStock(4, 1))
+    }
+
     @Test fun sabores_elegidos() {
         // Oxbar en 203 (Mango, 1 ud) y 303 (Fresa, 2 uds)
         val j = json.replace("\"lane\":203,\"enabled\":true,\"capacity\":9,\"stock\":1,", "\"lane\":203,\"enabled\":true,\"capacity\":9,\"stock\":1,\"variant\":\"Mango\",")
@@ -115,7 +137,7 @@ class V2Test {
         assertEquals(listOf(203, 303), c.variantLanes(4).map { it.lane })
         assertTrue(c.variantLanes(1).isEmpty()) // palitos: un solo carril
         assertEquals("Mango", c.laneLabel(c.variantLanes(4)[0]))
-        assertEquals("Carril 101", c.laneLabel(c.lanes.first { it.lane == 101 }))
+        assertEquals("Palitos", c.laneLabel(c.lanes.first { it.lane == 101 })) // un solo carril: su nombre
         // quiere Mango: sale del 203 aunque el 303 tenga mas
         val (l1, _) = buildLines(c, mapOf(4 to 1), prefs = mapOf(4 to listOf(203)))!!
         assertEquals(listOf(203), l1.map { it.lane })

@@ -99,8 +99,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun variantsLeft(pid: Int): List<Pair<CLane, Int>> =
-        catalog.variantLanes(pid).map { l -> l to (l.stock - (prefs[pid]?.count { it == l.lane } ?: 0)) }
+    private fun variantsLeft(pid: Int, pack: Boolean = false): List<Pair<CLane, Int>> =
+        (if (pack) catalog.packLanes(pid) else catalog.variantLanes(pid))
+            .map { l -> l to (l.stock - prefs.values.sumOf { v -> v.count { it == l.lane } }) }
 
     // ---------------------------------------------------------------- elegir sabor
     private var chooser: FrameLayout? = null
@@ -114,8 +115,8 @@ class MainActivity : Activity() {
      * Si el producto tiene varios sabores, pregunta cual quiere (o "sorpresa").
      * Si no tiene, llama directamente con ANY_LANE.
      */
-    private fun chooseVariant(p: CProduct, subtitle: String?, onPick: (Int) -> Unit) {
-        val opts = variantsLeft(p.id)
+    private fun chooseVariant(p: CProduct, subtitle: String?, pack: Boolean = false, onPick: (Int) -> Unit) {
+        val opts = variantsLeft(p.id, pack)
         if (opts.isEmpty()) {
             onPick(ANY_LANE)
             return
@@ -131,7 +132,8 @@ class MainActivity : Activity() {
         box.background = rounded(pal.background, 36)
         box.setPadding(dp(36), dp(36), dp(36), dp(32))
         box.addView(label("Elige el sabor", 40f, pal.text, bold = true))
-        box.addView(label(p.name + (subtitle?.let { " · $it" } ?: ""), 22f, pal.muted).apply { setPadding(0, dp(6), 0, dp(20)) })
+        val sub = if (pack) "Para tu pack" + (subtitle?.let { " · $it" } ?: "") else p.name + (subtitle?.let { " · $it" } ?: "")
+        box.addView(label(sub, 22f, pal.muted).apply { setPadding(0, dp(6), 0, dp(20)) })
         for ((lane, left) in opts) {
             val ok = left > 0
             val name = catalog.laneLabel(lane)
@@ -163,7 +165,7 @@ class MainActivity : Activity() {
     }
 
     /** Pregunta el sabor de cada unidad que lo necesite, una tras otra. */
-    private fun chooseAll(units: List<CProduct>, done: (List<Pair<Int, Int>>) -> Unit) {
+    private fun chooseAll(units: List<CProduct>, done: (List<Pair<Int, Int>>) -> Unit) { // siempre para packs
         val acc = mutableListOf<Pair<Int, Int>>()
         fun next(i: Int) {
             if (i >= units.size) {
@@ -172,7 +174,7 @@ class MainActivity : Activity() {
             }
             val p = units[i]
             val sub = if (units.size > 1) "${i + 1} de ${units.size}" else null
-            chooseVariant(p, sub) { lane ->
+            chooseVariant(p, sub, pack = true) { lane ->
                 acc.add(p.id to lane)
                 // reservar ya para que el siguiente vea el stock que queda
                 prefs.getOrPut(p.id) { mutableListOf() }.add(lane)
@@ -815,7 +817,7 @@ class MainActivity : Activity() {
         if (busy) return
         if (!catalog.visual.allowCart) {
             val units = o.items.flatMap { (pid, q) -> List(q) { pid } }.mapNotNull { catalog.product(it) }
-                .filter { catalog.variantLanes(it.id).isNotEmpty() }
+                .filter { catalog.packLanes(it.id).isNotEmpty() }
             val before = prefsSnapshot()
             chooseAll(units) { picked ->
                 prefs.clear(); before.forEach { (k, v) -> prefs[k] = v.toMutableList() }
@@ -829,7 +831,7 @@ class MainActivity : Activity() {
         }
         val units = o.items.flatMap { (pid, q) -> List(q) { pid } }
             .mapNotNull { pid -> catalog.product(pid) }
-            .filter { catalog.variantLanes(it.id).isNotEmpty() }
+            .filter { catalog.packLanes(it.id).isNotEmpty() }
         val before = prefsSnapshot()
         chooseAll(units) {
             packs[o.id] = (packs[o.id] ?: 0) + 1
@@ -1145,7 +1147,7 @@ class MainActivity : Activity() {
             val plus = pill("+", if (ok) pal.button else mix(pal.surface, pal.text, 0.08f), if (ok) pal.buttonText else pal.muted, 28f)
             if (ok) plus.setOnClickListener {
                 val units = o.items.flatMap { (pid, k) -> List(k) { pid } }.mapNotNull { catalog.product(it) }
-                    .filter { catalog.variantLanes(it.id).isNotEmpty() }
+                    .filter { catalog.packLanes(it.id).isNotEmpty() }
                 chooseAll(units) { tryChange({ packs[o.id] = q + 1 }, { packs[o.id] = q }) }
             }
             row.addView(plus, LinearLayout.LayoutParams(dp(76), dp(76)))

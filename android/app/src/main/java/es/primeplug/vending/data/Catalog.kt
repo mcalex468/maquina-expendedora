@@ -173,12 +173,32 @@ data class Catalog(
         return if (ls.size >= 2) ls else emptyList()
     }
 
-    /** Nombre del carril para el cliente: el sabor escrito en la web o "Carril 301". */
-    fun laneLabel(l: CLane): String = l.variant.ifBlank { "Carril ${l.lane}" }
+    /**
+     * Carriles entre los que se elige dentro de un PACK: los del producto y los de los productos
+     * con el MISMO CODIGO (p.ej. 3 vapers V600 de distinto sabor). Vacio si solo hay un carril.
+     */
+    fun packLanes(productId: Int, today: Int = todayIndex()): List<CLane> {
+        val p = product(productId) ?: return emptyList()
+        val code = p.code.trim().lowercase()
+        val ls = lanes.filter {
+            it.enabled && today !in it.product.hiddenDays &&
+                (it.product.id == productId || (code.isNotEmpty() && it.product.code.trim().lowercase() == code))
+        }
+        return if (ls.size >= 2) ls else emptyList()
+    }
+
+    /** Stock para packs: el del producto mas el de sus "hermanos" con el mismo codigo. */
+    fun packStock(productId: Int, today: Int = todayIndex()): Int =
+        packLanes(productId, today).takeIf { it.isNotEmpty() }?.sumOf { it.stock } ?: stockOf(productId, today)
+
+    /** Nombre del carril para el cliente: el sabor escrito en la web, el nombre del producto o "Carril 301". */
+    fun laneLabel(l: CLane): String = l.variant.ifBlank {
+        if (lanes.count { it.enabled && it.product.id == l.product.id } > 1) "Carril ${l.lane}" else l.product.name
+    }
 
     /** Ofertas que se pueden vender ahora (todos sus productos visibles y con stock). */
     fun availableOffers(today: Int = todayIndex()): List<COffer> =
-        offers.filter { o -> o.items.isNotEmpty() && o.items.all { (pid, q) -> stockOf(pid, today) >= q } }
+        offers.filter { o -> o.items.isNotEmpty() && o.items.all { (pid, q) -> packStock(pid, today) >= q } }
 
     companion object {
         /** 0 = domingo ... 6 = sabado (igual que en la web). */
