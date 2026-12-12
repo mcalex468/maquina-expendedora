@@ -43,7 +43,7 @@ export function ImportButton({ test = false }: { test?: boolean }) {
       <ul className="list-disc space-y-1 pl-5 text-[14px] text-ink-2">
         <li>11 productos con foto (vapers solo los sábados)</li>
         <li>6 packs: Fiesta, Party Max, Premium, Full Power, Noche Segura y Dulce</li>
-        <li>Descuento por cantidad: 2 uds. −5 %, 3 o más −10 %</li>
+        <li>Descuento por cantidad: 3 uds. −5 %, 5 o más −10 %</li>
         <li>Los 15 carriles asignados (el stock no se toca)</li>
         <li>9 anuncios: 4 para el banner de arriba y 5 de pantalla completa (marca, Noche Segura, descuento, Recovery Gummies, City Launcher)</li>
         <li>Logo PRIMEPLUG en blanco, estilo «PRIMEPLUG» y cuadrícula de 9</li>
