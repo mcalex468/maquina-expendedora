@@ -250,6 +250,23 @@ class V2Test {
         assertTrue(m.sent.isEmpty())
     }
 
+    @Test fun multivend_lo_que_no_cae_no_se_cobra() {
+        val c = Catalog.parse(json)
+        val (lines, total) = buildLines(c, mapOf(1 to 1, 4 to 1))!!
+        val mdb = FakeMdb(true)
+        // cae el 101 (palitos, 5 EUR) y no el 303 (Oxbar, 12 EUR)
+        val r = OrderRunner(FakeMotor(setOf(Motor.laneToTray(101))), mdb, log, motorTimeoutS = 1, multiVend = true).run(lines, total)
+        assertEquals(SaleResult.OK, r.result)
+        assertEquals(2, mdb.sent.count { it.startsWith("1300") }) // un cobro por producto
+        val oxbar = r.lines.first { it.line.productId == 4 }
+        assertEquals(SaleResult.DISPENSE_FAILED, oxbar.result) // no cobrado
+        assertTrue(r.toRefund.isEmpty()) // nada que devolver a mano
+        val oxLane = oxbar.line.lane
+        assertTrue(mdb.sent.contains(Mdb.vendFailure(oxLane)))
+        assertTrue(mdb.sent.contains(Mdb.vendSuccess(101)))
+        assertTrue(mdb.sent.last() == "1304")
+    }
+
     @Test fun luces_bytes_y_horario() {
         assertEquals("F0 1E D0 00 CC", Leds.OFF.toHex())
         assertEquals("F0 1E D0 FF CC D2", Leds.on("rojo", 100).toHex())

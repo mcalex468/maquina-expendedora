@@ -27,7 +27,11 @@ class OrderRunner(
     private val log: Logger,
     private val motorTimeoutS: Int = 10,
     private val requireDrop: Boolean = true,
-    private val payTimeoutMs: Long = 60_000
+    private val payTimeoutMs: Long = 60_000,
+    /** Cobro por producto (multi-vend): cada producto se cobra al caer; si no cae, no se cobra. */
+    private val multiVend: Boolean = false,
+    /** Espera de la aprobacion de los productos 2, 3... (sin volver a pasar la tarjeta). */
+    private val nextVendTimeoutMs: Long = 15_000
 ) {
     val cancelRequested = AtomicBoolean(false)
     /** Fase y progreso (producto actual, total). */
@@ -35,6 +39,7 @@ class OrderRunner(
 
     fun run(lines: List<OrderLine>, total: Double): OrderOutcome {
         require(lines.isNotEmpty())
+        if (multiVend && lines.size > 1) return runMulti(lines)
         val item = if (lines.size == 1) lines[0].lane else 999
         val units = Mdb.eurosToUnits(total, mdb.scale, mdb.decimals)
         log.log("VENTA", String.format(Locale.ROOT, "Pedido de %d producto(s), %.2f EUR = %d unidades MDB, carriles %s",
@@ -103,6 +108,77 @@ class OrderRunner(
         sleepQuiet(500)
         mdb.sendHex(Mdb.CMD.getValue("session_complete"))
         return outcome
+    }
+
+    /**
+     * Multi-vend: un solo toque de tarjeta y un cobro POR PRODUCTO.
+     * pedir producto 1 -> aprobado -> dispensar -> 1302 (cayo, se cobra) o 1303 (no cayo, no se cobra)
+     * -> pedir producto 2 en la misma sesion (el lector lo aprueba sin tarjeta) -> ... -> fin de sesion.
+     * Si el lector no aprueba un producto siguiente (no admite multi-vend), ese y los demas no se dan ni se cobran.
+     */
+    private fun runMulti(input: List<OrderLine>): OrderOutcome {
+        // primero los de precio > 0 (un cobro de 0 lo pueden rechazar)
+        val lines = input.sortedByDescending { it.price }
+        log.log("VENTA", "Pedido de ${lines.size} productos con cobro por producto (multi-vend)")
+        val res = arrayOfNulls<SaleResult>(lines.size)
+        val empty = BooleanArray(lines.size)
+        mdb.events.clear()
+        onStage?.invoke(SaleStage.WAITING_PAYMENT, 0, lines.size)
+        var paidAny = false
+        for ((i, l) in lines.withIndex()) {
+            val units = Mdb.eurosToUnits(l.price, mdb.scale, mdb.decimals)
+            if (units > 0) {
+                mdb.events.clear()
+                if (!mdb.sendHex(Mdb.vendRequest(units, l.lane))) {
+                    log.log("VENTA", "Nayax no disponible.")
+                    for (j in i until lines.size) res[j] = if (paidAny) SaleResult.DISPENSE_FAILED else SaleResult.UNAVAILABLE
+                    break
+                }
+                val first = !paidAny
+                val ev = waitFor(mdb.events, if (first) payTimeoutMs else nextVendTimeoutMs, first) {
+                    it.event in setOf("05", "06", "04", "07", "08")
+                }
+                if (ev == null || ev.event != "05") {
+                    if (ev == null) mdb.sendHex(Mdb.CMD.getValue("vend_cancel"))
+                    val r = when {
+                        !first -> SaleResult.DISPENSE_FAILED // no aprobo el siguiente: no se da ni se cobra
+                        ev == null && cancelRequested.get() -> SaleResult.CANCELLED
+                        ev == null -> SaleResult.PAY_TIMEOUT
+                        else -> SaleResult.DENIED
+                    }
+                    log.log("VENTA", if (first) "Pago no aprobado ($r)." else "El lector no aprobó el producto ${i + 1} (¿multi-vend desactivado en Nayax?). No se entrega ni se cobra.")
+                    for (j in i until lines.size) res[j] = r
+                    break
+                }
+                paidAny = true
+            }
+            onStage?.invoke(SaleStage.DISPENSING, i + 1, lines.size)
+            val tray = Motor.laneToTray(l.lane)
+            motor.events.clear()
+            val sent = motor.send(Motor.buildDeliver(tray, motorTimeoutS))
+            val m = if (sent) waitFor(motor.events, (motorTimeoutS + 5) * 1000L, false) {
+                it.isDeliverResult && (it.tray == null || it.tray == tray)
+            } else null
+            val ok = m != null && m.symbol == Motor.SYM_OK && (m.drop == 1 || !requireDrop)
+            empty[i] = !ok && m != null && m.symbol == Motor.SYM_OK && m.drop == 0
+            if (units > 0) mdb.sendHex(if (ok) Mdb.vendSuccess(l.lane) else Mdb.vendFailure(l.lane))
+            res[i] = if (ok) SaleResult.OK else SaleResult.DISPENSE_FAILED
+            log.log("VENTA", "Carril ${l.lane}: " + if (ok) "entregado y cobrado" else "no cayó, NO se cobra")
+            if (!sent) {
+                for (j in i + 1 until lines.size) res[j] = SaleResult.DISPENSE_FAILED
+                break
+            }
+            sleepQuiet(400)
+        }
+        sleepQuiet(300)
+        mdb.sendHex(Mdb.CMD.getValue("session_complete"))
+        val out = lines.mapIndexed { i, l -> LineResult(l, res[i] ?: SaleResult.DISPENSE_FAILED, empty[i]) }
+        val global = when {
+            out.any { it.result == SaleResult.OK } -> SaleResult.OK
+            out.all { it.result == SaleResult.DISPENSE_FAILED } -> SaleResult.DISPENSE_FAILED
+            else -> out.first().result
+        }
+        return OrderOutcome(global, out)
     }
 
     private fun sleepQuiet(ms: Long) {

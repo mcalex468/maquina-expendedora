@@ -361,6 +361,11 @@ class AdminActivity : Activity() {
             isChecked = c.requireDrop
         }
         form.addView(cDrop)
+        val cMulti = CheckBox(this).apply {
+            text = "Cobrar cada producto al caer (multi-vend; activar antes Multi-Vend en Nayax)"
+            isChecked = c.multiVend
+        }
+        form.addView(cMulti)
         val scroll = ScrollView(this)
         scroll.addView(form)
         AlertDialog.Builder(this)
@@ -378,6 +383,7 @@ class AdminActivity : Activity() {
                 c.autoStart = cAuto.isChecked
                 c.idPort = fDni.text.toString().trim()
                 c.idRejectExpired = cExp.isChecked
+                c.multiVend = cMulti.isChecked
                 Machine.store.saveConfig()
                 Machine.log.log("ADMIN", "Ajustes guardados")
                 Machine.restart()

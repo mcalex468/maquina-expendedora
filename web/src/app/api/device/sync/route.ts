@@ -136,10 +136,11 @@ export async function POST(req: NextRequest) {
           orderRef: ref,
           amount: charged.reduce((a, f) => a + f.price, 0),
           message:
-            `No cayó: ${fs.map((f) => f.name).join(", ")}. ` +
-            (charged.length
-              ? "Se cobró: hay que devolverlo desde Nayax y revisar el carril."
-              : "No se cobró (el pago se anuló solo). Revisa si el carril está atascado o vacío."),
+            "No cayó: " +
+            fs
+              .map((f) => `${f.name} (${f.price.toFixed(2).replace(".", ",")} €, ${f.charged ? "COBRADO: devolver en Nayax" : "no cobrado"})`)
+              .join("; ") +
+            ". Revisa si el carril está atascado o vacío.",
         }).catch(() => {});
       }
     });

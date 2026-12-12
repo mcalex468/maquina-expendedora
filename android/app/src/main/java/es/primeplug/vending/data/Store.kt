@@ -39,7 +39,12 @@ data class Config(
     /** Lector de DNI ZD6800R (115200). Vacio = no hay lector: se pregunta si es mayor de edad. */
     var idPort: String = "/dev/ttyS3",
     /** No aceptar documentos caducados. */
-    var idRejectExpired: Boolean = false
+    var idRejectExpired: Boolean = false,
+    /**
+     * Cobro por producto (MDB multi-vend): en una compra de varios productos se cobra cada uno al caer,
+     * con un solo toque de tarjeta. Si uno no cae, ese no se cobra. Requiere "Multi-Vend" activado en Nayax.
+     */
+    var multiVend: Boolean = false
 )
 
 /**
@@ -120,6 +125,7 @@ class Store(private val dir: File) {
             c.autoStart = o.optBoolean("arranque_automatico", c.autoStart)
             c.idPort = o.optString("puerto_dni", c.idPort)
             c.idRejectExpired = o.optBoolean("dni_rechazar_caducado", c.idRejectExpired)
+            c.multiVend = o.optBoolean("cobro_por_producto", c.multiVend)
         } catch (e: Exception) {
             // fichero roto: valores por defecto
         }
@@ -138,7 +144,7 @@ class Store(private val dir: File) {
             .put("servidor", c.serverUrl).put("clave_maquina", c.deviceToken)
             .put("puerto_luces", c.ledPort)
             .put("arranque_automatico", c.autoStart)
-            .put("puerto_dni", c.idPort).put("dni_rechazar_caducado", c.idRejectExpired)
+            .put("puerto_dni", c.idPort).put("dni_rechazar_caducado", c.idRejectExpired).put("cobro_por_producto", c.multiVend)
         atomicWrite(configFile, o.toString(2))
     }
 

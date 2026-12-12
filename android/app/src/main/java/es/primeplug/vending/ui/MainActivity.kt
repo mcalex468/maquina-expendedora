@@ -1448,7 +1448,7 @@ class MainActivity : Activity() {
         stopMover()
         showPayScreen(lines, total)
         val cfg = Machine.store.config
-        val r = OrderRunner(motor, mdb, Machine.log, cfg.motorTimeoutS, cfg.requireDrop, cfg.payTimeoutS * 1000L)
+        val r = OrderRunner(motor, mdb, Machine.log, cfg.motorTimeoutS, cfg.requireDrop, cfg.payTimeoutS * 1000L, cfg.multiVend)
         r.onStage = { stage, i, n -> ui.post { onStage(stage, i, n) } }
         runner = r
         Thread({
@@ -1583,8 +1583,14 @@ class MainActivity : Activity() {
         lastTouch = System.currentTimeMillis()
         val noCharge = "No se ha realizado ningún cargo"
         val refund = out.toRefund
+        // con cobro por producto: lo que no cayo no se ha cobrado
+        val notCharged = if (out.result == SaleResult.OK) out.lines.filter { it.result == SaleResult.DISPENSE_FAILED } else emptyList()
         val (title, sub) = when (out.result) {
-            SaleResult.OK -> if (refund.isEmpty()) {
+            SaleResult.OK -> if (notCharged.isNotEmpty() && refund.isEmpty()) {
+                "Recoge tus productos" to
+                    "No cayó: ${notCharged.joinToString(", ") { it.line.name }}.\n" +
+                    "Eso NO se te ha cobrado (${euros(notCharged.sumOf { it.line.price })} menos)."
+            } else if (refund.isEmpty()) {
                 (if (out.delivered > 1) "Recoge tus productos" else "Recoge tu producto") to "¡Gracias por tu compra!"
             } else {
                 "Recoge tus productos" to
@@ -1608,12 +1614,13 @@ class MainActivity : Activity() {
         col.gravity = Gravity.CENTER
         col.setPadding(dp(56), dp(56), dp(56), dp(56))
         if (good) {
-            col.addView(label(if (refund.isEmpty()) "¡Gracias por" else "Recoge tus", 72f, NEON_TEXT, bold = true, center = true))
-            col.addView(label(if (refund.isEmpty()) "tu compra!" else "productos", 72f, NEON_TEXT, bold = true, center = true))
+            val clean = refund.isEmpty() && notCharged.isEmpty()
+            col.addView(label(if (clean) "¡Gracias por" else "Recoge tus", 72f, NEON_TEXT, bold = true, center = true))
+            col.addView(label(if (clean) "tu compra!" else "productos", 72f, NEON_TEXT, bold = true, center = true))
             col.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
-            col.addView(label(if (refund.isEmpty()) "Disfrútalo ✦" else sub, if (refund.isEmpty()) 40f else 24f, NEON_SOFT, center = true))
+            col.addView(label(if (clean) "Disfrútalo ✦" else sub, if (clean) 40f else 26f, if (clean) NEON_SOFT else NEON_TEXT, center = true))
             val m = artView("mascota_gracias")
-            col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(560)).apply { topMargin = dp(24) })
+            col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(if (clean) 560 else 320)).apply { topMargin = dp(24) })
             arrowAnim = bob(m, 14, 1000)
             val tray = LinearLayout(this)
             tray.orientation = LinearLayout.HORIZONTAL
@@ -1622,7 +1629,7 @@ class MainActivity : Activity() {
             tray.addView(label(if (out.delivered > 1) "Recoge tus productos abajo" else "Recoge tu producto abajo", 28f, NEON_TEXT, bold = true)
                 .apply { setPadding(dp(16), 0, 0, 0) })
             col.addView(tray, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
-            if (refund.isNotEmpty()) reportBox(ref, "¿Algo no ha caído?\nEscanea y avísanos", 150, false)?.let {
+            if (!clean) reportBox(ref, "¿Algo no ha caído?\nEscanea y avísanos", 150, false)?.let {
                 col.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24) })
             }
         } else {
@@ -1643,8 +1650,8 @@ class MainActivity : Activity() {
         content.addView(frame, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         val back8 = Runnable { if (!busy && content.childCount > 0 && content.getChildAt(0) === frame) { content.background = null; showStore() } }
         // si algo fallo, la pantalla se queda mas tiempo para que puedan escanear el QR
-        val problem = refund.isNotEmpty() || out.result == SaleResult.DISPENSE_FAILED
-        ui.postDelayed(back8, if (problem) 45000 else if (good) 10000 else 12000)
+        val problem = refund.isNotEmpty() || notCharged.isNotEmpty() || out.result == SaleResult.DISPENSE_FAILED
+        ui.postDelayed(back8, if (problem) 20000 else if (good) 5000 else 8000)
     }
 
     // ================================================================ anuncios
