@@ -228,4 +228,22 @@ ALTER TABLE lanes ADD COLUMN IF NOT EXISTS variant text NOT NULL DEFAULT '';
 
 -- Tira LED de la maquina (encendido, efecto, brillo y horario)
 ALTER TABLE machines ADD COLUMN IF NOT EXISTS lights jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+-- Incidencias: avisos de clientes (QR) y fallos detectados por la maquina (no cayo el producto)
+CREATE TABLE IF NOT EXISTS incidents (
+  id serial PRIMARY KEY,
+  machine_id int REFERENCES machines(id) ON DELETE SET NULL,
+  source text NOT NULL DEFAULT 'cliente',
+  kind text NOT NULL DEFAULT '',
+  order_ref text,
+  contact text NOT NULL DEFAULT '',
+  message text NOT NULL DEFAULT '',
+  amount numeric(10,2) NOT NULL DEFAULT 0,
+  ip text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'abierta',
+  notes text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS incidents_created_idx ON incidents (created_at DESC);
+CREATE INDEX IF NOT EXISTS incidents_ip_idx ON incidents (ip, created_at);
 `;

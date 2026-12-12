@@ -200,8 +200,11 @@ class MainActivity : Activity() {
 
     private val pal: Palette get() = if (night) catalog.night else catalog.day
 
+    /** true mientras se ve la pantalla de resultado (gracias / error): no se tapa con la tienda ni con anuncios. */
+    private var showingResult = false
+
     private val onCatalog: (Catalog) -> Unit = {
-        if (busy || adsLayer != null) {
+        if (busy || adsLayer != null || showingResult) {
             dirty = true
         } else {
             catalog = Machine.catalog()
@@ -212,7 +215,7 @@ class MainActivity : Activity() {
     private val idleCheck = object : Runnable {
         override fun run() {
             val idleMs = catalog.visual.idleSeconds * 1000L
-            if (!busy && adsLayer == null && ageLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
+            if (!busy && !showingResult && adsLayer == null && ageLayer == null && System.currentTimeMillis() - lastTouch > idleMs) {
                 closeDetail()
                 closeCartSheet()
                 closeChooser()
@@ -277,6 +280,11 @@ class MainActivity : Activity() {
 
     // ================================================================ tienda
     private fun showStore() {
+        if (showingResult) {
+            showingResult = false
+            catalog = Machine.catalog()
+            lastTouch = System.currentTimeMillis()
+        }
         trimPrefs()
         stopMover()
         stopBanner()
@@ -1510,8 +1518,9 @@ class MainActivity : Activity() {
         }
         arrowAnim?.cancel()
         arrowAnim = null
+        val ref = shortRef()
         if (catalog.fromServer) {
-            Machine.sync.recordOrder(out.lines) // tambien los intentos fallidos, para verlos en la web
+            Machine.sync.recordOrder(out.lines, ref) // tambien los intentos fallidos, para verlos en la web
         } else {
             // modo sin web: stock en el panel local
             for (l in out.lines) {
@@ -1526,10 +1535,52 @@ class MainActivity : Activity() {
         busy = false
         dirty = false
         catalog = Machine.catalog()
-        showResult(out)
+        showResult(out, ref)
     }
 
-    private fun showResult(out: OrderOutcome) {
+    /** Codigo corto y legible de la compra (sin 0/O ni 1/I para no confundir). */
+    private fun shortRef(): String {
+        val abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val r = java.security.SecureRandom()
+        return (1..6).map { abc[r.nextInt(abc.length)] }.joinToString("")
+    }
+
+    /** Enlace del QR para avisar de un problema (pagina publica de la web). */
+    private fun reportUrl(ref: String?): String {
+        val base = Machine.store.config.serverUrl.trimEnd('/')
+        val m = if (catalog.machineId > 0) "m=${catalog.machineId}" else ""
+        val r = ref?.let { "r=$it" } ?: ""
+        val q = listOf(m, r).filter { it.isNotEmpty() }.joinToString("&")
+        return "$base/reportar" + (if (q.isNotEmpty()) "?$q" else "")
+    }
+
+    /** QR + texto para avisar de un problema. */
+    private fun reportBox(ref: String?, text: String, sizeDp: Int, dark: Boolean): View? {
+        if (!catalog.fromServer) return null
+        val px = dp(sizeDp)
+        val bmp = Images.qr(reportUrl(ref), px, Color.BLACK, Color.WHITE) ?: return null
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.HORIZONTAL
+        box.gravity = Gravity.CENTER_VERTICAL
+        box.setPadding(dp(18), dp(18), dp(26), dp(18))
+        box.background = rounded(if (dark) Color.argb(200, 0, 0, 0) else pal.surface, 24)
+        val img = ImageView(this)
+        img.setImageBitmap(bmp)
+        img.setBackgroundColor(Color.WHITE)
+        img.setPadding(dp(8), dp(8), dp(8), dp(8))
+        box.addView(img, LinearLayout.LayoutParams(px + dp(16), px + dp(16)))
+        val t = LinearLayout(this)
+        t.orientation = LinearLayout.VERTICAL
+        t.setPadding(dp(20), 0, 0, 0)
+        t.addView(label(text, 22f, if (dark) Color.WHITE else pal.text, bold = true))
+        ref?.let { t.addView(label("Código: $it", 18f, if (dark) Color.argb(200, 255, 255, 255) else pal.muted).apply { setPadding(0, dp(6), 0, 0) }) }
+        box.addView(t, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        return box
+    }
+
+    private fun showResult(out: OrderOutcome, ref: String? = null) {
+        showingResult = true
+        lastTouch = System.currentTimeMillis()
         val noCharge = "No se ha realizado ningún cargo"
         val refund = out.toRefund
         val (title, sub) = when (out.result) {
@@ -1571,12 +1622,18 @@ class MainActivity : Activity() {
             tray.addView(label(if (out.delivered > 1) "Recoge tus productos abajo" else "Recoge tu producto abajo", 28f, NEON_TEXT, bold = true)
                 .apply { setPadding(dp(16), 0, 0, 0) })
             col.addView(tray, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
+            if (refund.isNotEmpty()) reportBox(ref, "¿Algo no ha caído?\nEscanea y avísanos", 150, false)?.let {
+                col.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24) })
+            }
         } else {
             val icon = label("!", 96f, Color.WHITE, bold = true, center = true)
             icon.background = rounded(Color.parseColor("#FF3B30"), 90)
             col.addView(icon, LinearLayout.LayoutParams(dp(180), dp(180)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             col.addView(label(title, 54f, NEON_TEXT, bold = true, center = true).apply { setPadding(0, dp(40), 0, 0) })
             col.addView(label(sub, 26f, NEON_SOFT, center = true).apply { setPadding(0, dp(20), 0, dp(40)) })
+            if (out.result == SaleResult.DISPENSE_FAILED) reportBox(ref, "¿Algún problema?\nEscanea y avísanos", 170, false)?.let {
+                col.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            }
         }
         val back = pill("Volver", pal.button, pal.buttonText, 26f)
         back.setPadding(dp(64), dp(22), dp(64), dp(22))
@@ -1585,7 +1642,9 @@ class MainActivity : Activity() {
         frame.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         content.addView(frame, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         val back8 = Runnable { if (!busy && content.childCount > 0 && content.getChildAt(0) === frame) { content.background = null; showStore() } }
-        ui.postDelayed(back8, if (refund.isEmpty()) 9000 else 15000)
+        // si algo fallo, la pantalla se queda mas tiempo para que puedan escanear el QR
+        val problem = refund.isNotEmpty() || out.result == SaleResult.DISPENSE_FAILED
+        ui.postDelayed(back8, if (problem) 45000 else if (good) 10000 else 12000)
     }
 
     // ================================================================ anuncios
@@ -1605,6 +1664,10 @@ class MainActivity : Activity() {
         val hint = pill("Toca la pantalla para comprar", Color.argb(170, 0, 0, 0), Color.WHITE, 22f)
         hint.setPadding(dp(30), dp(16), dp(30), dp(16))
         layer.addView(hint, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(60) })
+        // salvapantallas: QR pequeno para avisar de un problema
+        reportBox(null, "¿Algún problema?\nEscanéame", 90, true)?.let {
+            layer.addView(it, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(30); rightMargin = dp(30) })
+        }
         playAd(ads, layer, hint)
     }
 

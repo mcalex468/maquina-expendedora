@@ -83,9 +83,10 @@ class SyncManager(
     fun pendingCount(): Int = synchronized(this) { readPending().length() }
 
     /** Guarda las lineas de un pedido para subirlas (y pide sincronizar). */
-    fun recordOrder(results: List<LineResult>) {
+    /** ref: codigo corto de la compra (sale en pantalla y en el QR para que el cliente avise). */
+    fun recordOrder(results: List<LineResult>, ref: String? = null) {
         if (results.isEmpty()) return
-        val orderRef = if (results.size > 1) UUID.randomUUID().toString() else null
+        val orderRef = ref ?: if (results.size > 1) UUID.randomUUID().toString() else null
         val now = iso(Date())
         synchronized(this) {
             val arr = readPending()

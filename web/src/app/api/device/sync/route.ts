@@ -1,4 +1,5 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
+import { createIncident } from "@/lib/incidents";
 import { one, query, tx } from "@/lib/db";
 import { readVisual, themeByKey } from "@/lib/themes";
 import { readLights } from "@/lib/lights";
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
   }
 
   const ack: string[] = [];
+  // productos cobrados (o intentados) que no cayeron: se avisa al responsable
+  const failed: { ref: string; name: string; price: number; charged: boolean }[] = [];
   const sales = Array.isArray(body.sales) ? body.sales.slice(0, 200) : [];
 
   await tx(async (c) => {
@@ -91,6 +94,14 @@ export async function POST(req: NextRequest) {
         ]
       );
       ack.push(s.id);
+      if (ins.rowCount && (s.result === "DISPENSE_FAILED" || s.result === "REFUND_PENDING")) {
+        failed.push({
+          ref: s.orderRef ? String(s.orderRef).slice(0, 80) : s.id.slice(0, 80),
+          name: info?.name ?? `carril ${lane ?? "?"}`,
+          price: Number(s.price) || 0,
+          charged: s.result === "REFUND_PENDING",
+        });
+      }
       if (ins.rowCount && lane) {
         if (s.result === "OK") {
           await c.query(
@@ -111,6 +122,28 @@ export async function POST(req: NextRequest) {
       }),
     ]);
   });
+
+  if (failed.length) {
+    const byRef = new Map<string, typeof failed>();
+    for (const f of failed) byRef.set(f.ref, [...(byRef.get(f.ref) ?? []), f]);
+    after(async () => {
+      for (const [ref, fs] of byRef) {
+        const charged = fs.filter((f) => f.charged);
+        await createIncident({
+          machineId: machine.id,
+          source: "maquina",
+          kind: "no_cayo",
+          orderRef: ref,
+          amount: charged.reduce((a, f) => a + f.price, 0),
+          message:
+            `No cayó: ${fs.map((f) => f.name).join(", ")}. ` +
+            (charged.length
+              ? "Se cobró: hay que devolverlo desde Nayax y revisar el carril."
+              : "No se cobró (el pago se anuló solo). Revisa si el carril está atascado o vacío."),
+        }).catch(() => {});
+      }
+    });
+  }
 
   const [lanes, categories, ads, offers, offerItems] = await Promise.all([
     query<{

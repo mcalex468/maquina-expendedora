@@ -150,7 +150,9 @@ data class Catalog(
     val fromServer: Boolean,
     /** null = la web no dice nada de las luces (no se tocan). */
     val lights: LightsConfig? = null,
-    val qtyDiscount: QtyDiscount? = null
+    val qtyDiscount: QtyDiscount? = null,
+    /** Id de la maquina en la web (para el QR de avisar de un problema). 0 = desconocido. */
+    val machineId: Int = 0
 ) {
     /** Productos que se ven hoy (con stock sumado de todos sus carriles). */
     fun visibleProducts(today: Int = todayIndex()): List<Pair<CProduct, Int>> =
@@ -283,7 +285,8 @@ data class Catalog(
                 Palette.parse(th?.optJSONObject("night"), Palette.GRAFITO),
                 fromServer = true,
                 lights = LightsConfig.parse(o.optJSONObject("lights")),
-                qtyDiscount = QtyDiscount.parse(o.optJSONObject("qtyDiscount"))
+                qtyDiscount = QtyDiscount.parse(o.optJSONObject("qtyDiscount")),
+                machineId = o.optJSONObject("machine")?.optInt("id", 0) ?: 0
             )
         }
 

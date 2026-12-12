@@ -17,8 +17,7 @@ import {
   ShoppingBag,
   Tags,
   Users,
-  type LucideProps,
-} from "lucide-react";
+  type LucideProps, TriangleAlert } from "lucide-react";
 
 const ICONS = {
   house: House,
@@ -39,6 +38,7 @@ const ICONS = {
   back: ChevronLeft,
   image: ImageIcon,
   offer: BadgePercent,
+  alert: TriangleAlert,
 } as const;
 
 export type IconName = keyof typeof ICONS;
