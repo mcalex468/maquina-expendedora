@@ -42,7 +42,7 @@ object Machine {
     lateinit var leds: LedController
         private set
     val idReader: IdReader by lazy { IdReader({ store.config.idPort }, 115200, log) }
-    const val VERSION = "0.8.1"
+    const val VERSION = "0.8.2"
     private var initialized = false
 
     @Synchronized

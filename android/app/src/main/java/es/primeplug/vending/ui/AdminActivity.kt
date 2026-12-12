@@ -119,8 +119,12 @@ class AdminActivity : Activity() {
         ))
         col.addView(row(
             button("Ajustes") { editConfig() },
-            button("Volver a la app del fabricante") { exitToManufacturer() }
+            button("Ajustes de Android") { openAndroidSettings() }
         ))
+        // Solo si la app del fabricante sigue activada (si esta desactivada, este boton volvia aqui)
+        if (packageManager.getLaunchIntentForPackage(Machine.MANUFACTURER_PACKAGE) != null) {
+            col.addView(row(button("Volver a la app del fabricante") { exitToManufacturer() }))
+        }
 
         // ---- web
         col.addView(title("Conexión con la web"))
@@ -413,6 +417,15 @@ class AdminActivity : Activity() {
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    /** Ajustes del sistema (wifi, depuracion inalambrica...). Para volver: boton de inicio, abre esta app. */
+    private fun openAndroidSettings() {
+        try {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            toast("No se pueden abrir los ajustes")
+        }
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
