@@ -67,6 +67,19 @@ export async function deleteOffer(form: FormData) {
   redirect("/ofertas");
 }
 
+/** Ocultar o mostrar de golpe todos los packs que llevan algun producto +18. */
+export async function setAdultOffersVisible(form: FormData) {
+  await requireSection("ofertas");
+  await query(
+    `UPDATE offers SET active = $1
+      WHERE id IN (SELECT oi.offer_id FROM offer_items oi JOIN products p ON p.id = oi.product_id WHERE p.adult_only)`,
+    [form.get("show") === "1"]
+  );
+  changed();
+  revalidatePath("/ofertas");
+  redirect("/ofertas?ok=adultos");
+}
+
 export async function saveQtyDiscount(form: FormData) {
   await requireSection("ofertas");
   const tiers = [0, 1, 2]

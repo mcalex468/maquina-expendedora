@@ -746,6 +746,10 @@ class MainActivity : Activity() {
         val img = imageBox(o.imageUrl, o.name, 22)
         img.addView(pill("OFERTA", pal.accent, pal.background, 16f),
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
+        // pack con algun producto +18: misma etiqueta que en los productos
+        if (o.items.keys.any { catalog.product(it)?.adultOnly == true })
+            img.addView(pill("+18", Color.parseColor("#FF3B30"), Color.WHITE, 16f),
+                FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(dp(10), dp(10), dp(10), dp(10)) })
         c.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         c.addView(label(o.name, if (big) 32f else 22f, pal.text, bold = true).apply {
             maxLines = 2

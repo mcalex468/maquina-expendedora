@@ -5,7 +5,7 @@ import { euros } from "@/lib/format";
 import { Badge, Empty, Notice, PageHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { getQtyDiscount } from "@/lib/discount";
-import { saveQtyDiscount } from "./actions";
+import { saveQtyDiscount, setAdultOffersVisible } from "./actions";
 
 export default async function OfertasPage({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   await requireSection("ofertas");
@@ -26,7 +26,24 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
           </Link>
         }
       />
-      {ok && <Notice tone="ok">{ok === "descuento" ? "Descuento por cantidad guardado." : "Oferta guardada."}</Notice>}
+      {ok && (
+        <Notice tone="ok">
+          {ok === "descuento" ? "Descuento por cantidad guardado." : ok === "adultos" ? "Packs +18 actualizados." : "Oferta guardada."}
+        </Notice>
+      )}
+      {offers.some((o) => o.adult) && (
+        <div className="mb-6 flex w-full items-center gap-1.5 rounded-full bg-white p-1 shadow-soft sm:w-fit">
+          <span className="whitespace-nowrap pl-3 pr-1 text-[13px] text-ink-3">Packs +18</span>
+          <form action={setAdultOffersVisible} className="flex-1 sm:flex-none">
+            <input type="hidden" name="show" value="0" />
+            <button className="btn-secondary w-full whitespace-nowrap !px-4 !py-1.5">Ocultar todos</button>
+          </form>
+          <form action={setAdultOffersVisible} className="flex-1 sm:flex-none">
+            <input type="hidden" name="show" value="1" />
+            <button className="btn-secondary w-full whitespace-nowrap !px-4 !py-1.5">Mostrar todos</button>
+          </form>
+        </div>
+      )}
 
       <form action={saveQtyDiscount} className="card mb-6 max-w-3xl">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -78,6 +95,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {!o.active && <Badge>Oculta</Badge>}
+                  {o.adult && <Badge tone="red">+18</Badge>}
                   {o.auto_apply && <Badge tone="blue">Automática en la cesta</Badge>}
                   {o.available === 0 ? <Badge tone="red">Sin stock</Badge> : <Badge tone="green">Quedan {o.available}</Badge>}
                 </div>
