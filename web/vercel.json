@@ -1,3 +1,10 @@
 {
-  "regions": ["fra1"]
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/analisis.py": {
+      "maxDuration": 60
+    }
+  }
 }

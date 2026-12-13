@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { query } from "@/lib/db";
 import { requireSection } from "@/lib/auth";
 import { getNotify, sendAlert, setNotify } from "@/lib/notify";
+import { setStockAlert } from "@/lib/stockAlert";
+import { redirect } from "next/navigation";
 
 export async function setStatus(form: FormData) {
   await requireSection("incidencias");
@@ -46,4 +48,17 @@ export async function saveNotify(_: NotifyState, form: FormData): Promise<Notify
   }
   revalidatePath("/incidencias");
   return { ok: "Guardado." };
+}
+
+/** Aviso de stock bajo (solo admin). */
+export async function saveStockAlert(form: FormData) {
+  const user = await requireSection("incidencias");
+  if (user.role !== "admin") return;
+  await setStockAlert({
+    enabled: form.get("enabled") === "on",
+    percent: Math.min(90, Math.max(0, Number(form.get("percent")) || 0)),
+    min: Math.min(50, Math.max(0, Number(form.get("min")) || 0)),
+  });
+  revalidatePath("/incidencias");
+  redirect("/incidencias?stock=1");
 }

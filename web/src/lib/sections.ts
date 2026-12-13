@@ -6,6 +6,7 @@ export type SectionKey =
   | "categorias"
   | "pedidos"
   | "incidencias"
+  | "analisis"
   | "maquinas"
   | "anuncios"
   | "appvisual"
@@ -23,6 +24,7 @@ export const SECTIONS: Section[] = [
   { key: "categorias", label: "Categorías", href: "/categorias", icon: "tags" },
   { key: "pedidos", label: "Pedidos", href: "/pedidos", icon: "receipt" },
   { key: "incidencias", label: "Incidencias", href: "/incidencias", icon: "alert" },
+  { key: "analisis", label: "Análisis", href: "/analisis", icon: "chart" },
   { key: "anuncios", label: "Anuncios", href: "/anuncios", icon: "images" },
   { key: "appvisual", label: "App visual", href: "/app-visual", icon: "palette" },
   { key: "maquinas", label: "Máquinas", href: "/maquinas", icon: "monitor" },

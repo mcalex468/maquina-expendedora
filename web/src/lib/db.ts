@@ -246,4 +246,6 @@ CREATE TABLE IF NOT EXISTS incidents (
 );
 CREATE INDEX IF NOT EXISTS incidents_created_idx ON incidents (created_at DESC);
 CREATE INDEX IF NOT EXISTS incidents_ip_idx ON incidents (ip, created_at);
+-- Aviso de stock bajo: true cuando ya se aviso de ese carril (vuelve a false al reponer)
+ALTER TABLE lanes ADD COLUMN IF NOT EXISTS low_alert boolean NOT NULL DEFAULT false;
 `;

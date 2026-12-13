@@ -1,5 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createIncident } from "@/lib/incidents";
+import { checkStock } from "@/lib/stockAlert";
 import { one, query, tx } from "@/lib/db";
 import { readVisual, themeByKey } from "@/lib/themes";
 import { readLights } from "@/lib/lights";
@@ -122,6 +123,9 @@ export async function POST(req: NextRequest) {
       }),
     ]);
   });
+
+  // stock bajo: aviso al movil (una vez por carril hasta que se reponga)
+  after(() => checkStock(machine.id).catch(() => {}));
 
   if (failed.length) {
     const byRef = new Map<string, typeof failed>();
