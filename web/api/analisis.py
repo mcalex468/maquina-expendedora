@@ -5,10 +5,13 @@ El panel (Next.js) le envia los datos ya leidos de la base de datos y esta funci
   - resumen, productos y packs mas vendidos, horas y dias fuertes
   - productos que se compran juntos -> ideas de packs
   - recomendaciones de precio (subir / bajar / revisar margen)
-  - prevision de reposicion por carril (dias hasta agotarse)
-  - opcional: un comentario escrito por IA (Claude) si existe ANTHROPIC_API_KEY
+  - prevision de demanda y de reposicion por carril (dias hasta agotarse)
+  - clasificacion ABC (Pareto), tendencia de cada producto y elasticidad al precio
 
-Solo usa la biblioteca estandar de Python (sin dependencias).
+Todo se calcula aqui mismo, gratis, sin servicios de pago:
+  - reglas de asociacion (soporte, confianza y lift, como el algoritmo Apriori) para los packs
+  - regresion lineal con estacionalidad semanal (numpy) para prever ventas
+  - regresion log-log para estimar como reacciona la venta a un cambio de precio
 Seguridad: solo responde si la cabecera x-internal-key coincide con el secreto del panel.
 """
 
@@ -21,9 +24,13 @@ import json
 import math
 import os
 import random
-import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+
+try:
+    import numpy as np
+except Exception:  # sin numpy se usan calculos sencillos
+    np = None
 
 TEST_PRICE = 0.5  # ventas por debajo de este precio se consideran pruebas
 DAYS_ES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
@@ -123,6 +130,91 @@ def demo_data(days: int) -> dict:
     return {"days": days, "products": products, "offers": offers, "sales": sales, "lanes": lanes}
 
 
+
+# ---------------------------------------------------------------- calculos (numpy)
+def linfit(y: list[float]) -> tuple[float, float]:
+    """Recta de regresion y = a + b*t (minimos cuadrados)."""
+    n = len(y)
+    if n < 2:
+        return (y[0] if y else 0.0), 0.0
+    if np is not None:
+        b, a = np.polyfit(np.arange(n, dtype=float), np.asarray(y, dtype=float), 1)
+        return float(a), float(b)
+    tm = (n - 1) / 2
+    ym = sum(y) / n
+    num_ = sum((t - tm) * (v - ym) for t, v in enumerate(y))
+    den = sum((t - tm) ** 2 for t in range(n)) or 1
+    b = num_ / den
+    return ym - b * tm, b
+
+
+def forecast_series(daily: list[float], start_wd: int, horizon: int = 7) -> tuple[float, float]:
+    """Prevision de los proximos `horizon` dias: tendencia lineal x estacionalidad semanal.
+    Devuelve (unidades previstas, tendencia en % sobre la media del periodo)."""
+    n = len(daily)
+    mean = sum(daily) / n if n else 0.0
+    if mean <= 0:
+        return 0.0, 0.0
+    # factor de cada dia de la semana (lunes=0) respecto a la media
+    by_wd = defaultdict(list)
+    for i, v in enumerate(daily):
+        by_wd[(start_wd + i) % 7].append(v)
+    factor = {wd: (sum(v) / len(v)) / mean if v else 1.0 for wd, v in by_wd.items()}
+    # quitar la estacionalidad antes de ajustar la recta
+    deseason = [v / (factor.get((start_wd + i) % 7, 1.0) or 1.0) for i, v in enumerate(daily)]
+    a, b = linfit(deseason)
+    total = 0.0
+    for k in range(horizon):
+        t = n + k
+        total += max(0.0, a + b * t) * factor.get((start_wd + t) % 7, 1.0)
+    trend = (b * n) / mean * 100  # cuanto ha cambiado en todo el periodo
+    return total, max(-100.0, min(300.0, trend))
+
+
+def association_rules(baskets: list[set], min_count: int = 2) -> list[dict]:
+    """Reglas de asociacion entre parejas (como Apriori): soporte, confianza y lift."""
+    n = len(baskets)
+    if n == 0:
+        return []
+    single = Counter()
+    pair = Counter()
+    for b in baskets:
+        items = sorted(b)
+        single.update(items)
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                pair[(items[i], items[j])] += 1
+    rules = []
+    for (a, b), nab in pair.items():
+        if nab < min_count:
+            continue
+        conf_ab = nab / single[a]
+        conf_ba = nab / single[b]
+        lift = (nab / n) / ((single[a] / n) * (single[b] / n))
+        rules.append({"a": a, "b": b, "count": nab, "support": nab / n,
+                      "confidence": max(conf_ab, conf_ba), "lift": lift,
+                      "from": a if conf_ab >= conf_ba else b, "to": b if conf_ab >= conf_ba else a})
+    # lo mas util: que se repita mucho y mas de lo esperado por azar
+    rules.sort(key=lambda r: -(r["count"] * max(r["lift"], 0.5)))
+    return rules
+
+
+def elasticity(points: list[tuple[float, float]]) -> float | None:
+    """Elasticidad precio: pendiente de log(ventas/dia) frente a log(precio). Necesita al menos 2 precios distintos."""
+    pts = [(p, q) for p, q in points if p > 0 and q > 0]
+    if len({round(p, 2) for p, _ in pts}) < 2:
+        return None
+    xs = [math.log(p) for p, _ in pts]
+    ys = [math.log(q) for _, q in pts]
+    if np is not None:
+        slope = float(np.polyfit(np.asarray(xs), np.asarray(ys), 1)[0])
+    else:
+        xm, ym = sum(xs) / len(xs), sum(ys) / len(ys)
+        den = sum((x - xm) ** 2 for x in xs) or 1
+        slope = sum((x - xm) * (y - ym) for x, y in zip(xs, ys)) / den
+    return slope
+
+
 # ---------------------------------------------------------------- analisis
 def analyze(data: dict) -> dict:
     days = max(1, int(data.get("days") or 30))
@@ -172,6 +264,40 @@ def analyze(data: dict) -> dict:
         })
     top_products.sort(key=lambda x: (-x["units"], -x["revenue"]))
 
+    # --- clasificacion ABC (Pareto): A = el 80 % de lo facturado
+    acc = 0.0
+    for p in sorted(top_products, key=lambda x: -x["revenue"]):
+        acc += p["revenue"]
+        p["abc"] = "A" if revenue and acc / revenue <= 0.8 + 1e-9 else ("B" if revenue and acc / revenue <= 0.95 else "C")
+    if top_products and revenue:
+        first = max(top_products, key=lambda x: x["revenue"])
+        first["abc"] = "A"
+
+    # --- serie diaria por producto -> prevision de 7 dias y tendencia
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=days)
+    start_wd = start.astimezone(timezone(timedelta(hours=1))).weekday()
+    series = defaultdict(lambda: [0.0] * days)
+    price_pts = defaultdict(lambda: defaultdict(lambda: [0, set()]))  # producto -> precio -> [uds, dias]
+    for s in sales:
+        d = parse_dt(s["at"])
+        i = min(days - 1, max(0, int((d - start).total_seconds() // 86400)))
+        k = s.get("product_id") or s.get("name")
+        series[k][i] += 1
+        if not s.get("offer_id"):
+            pp = price_pts[k][round(float(s["price"]), 2)]
+            pp[0] += 1
+            pp[1].add(i)
+    forecast = []
+    for p in top_products:
+        k = p["product_id"] if p["product_id"] is not None else p["name"]
+        nxt, trend = forecast_series(series[k], start_wd)
+        p["next7"] = round(nxt, 1)
+        p["trend_pct"] = round(trend)
+        p["trend"] = "sube" if trend >= 15 else ("baja" if trend <= -15 else "estable")
+        forecast.append({"name": p["name"], "next7": round(nxt, 1), "trend_pct": round(trend), "trend": p["trend"]})
+    forecast.sort(key=lambda x: -x["next7"])
+
     # --- packs
     by_o = defaultdict(lambda: {"refs": set(), "revenue": 0.0, "name": ""})
     for s in sales:
@@ -197,23 +323,19 @@ def analyze(data: dict) -> dict:
     best_hour = max(range(24), key=lambda h: hours[h]) if revenue else None
     best_day = max(range(7), key=lambda d: weekdays[d]) if revenue else None
 
-    # --- compras juntas (en la misma compra, sin contar los packs ya hechos)
+    # --- compras juntas: reglas de asociacion (sin contar los packs ya hechos)
     baskets = defaultdict(set)
-    for s in sales:
-        if not s.get("offer_id") and s.get("product_id"):
-            baskets[s.get("ref")].add(s["product_id"])
-    pairs = Counter()
-    for items in baskets.values():
-        items = sorted(items)
-        for i in range(len(items)):
-            for j in range(i + 1, len(items)):
-                pairs[(items[i], items[j])] += 1
+    for s_ in sales:
+        if not s_.get("offer_id") and s_.get("product_id"):
+            baskets[s_.get("ref")].add(s_["product_id"])
+    rules = association_rules(list(baskets.values()))
     existing = [frozenset(it["product_id"] for it in o.get("items", [])) for o in offers.values()]
     pack_ideas = []
-    for (a, b), n in pairs.most_common(8):
-        if n < 2 or frozenset((a, b)) in existing:
+    for r in rules:
+        a_, b_ = r["a"], r["b"]
+        if frozenset((a_, b_)) in existing or r["lift"] < 1.1:
             continue
-        pa, pb = products.get(a), products.get(b)
+        pa, pb = products.get(a_), products.get(b_)
         if not pa or not pb:
             continue
         regular = float(pa["price"]) + float(pb["price"])
@@ -221,13 +343,16 @@ def analyze(data: dict) -> dict:
         cost_ab = float(pa.get("cost") or 0) + float(pb.get("cost") or 0)
         if cost_ab and price - cost_ab < regular * 0.25:
             price = nice_price(regular * 0.94, "down")
+        src, dst = products[r["from"]]["name"], products[r["to"]]["name"]
         pack_ideas.append({
             "products": [pa["name"], pb["name"]],
-            "together": n,
+            "together": r["count"],
+            "confidence": round(r["confidence"] * 100),
+            "lift": round(r["lift"], 1),
             "regular": round(regular, 2),
             "price": round(price, 2),
-            "text": f"{pa['name']} + {pb['name']}: se han comprado juntos {n} veces. "
-                    f"Prueba un pack a {eur(price)} (sueltos {eur(regular)}).",
+            "text": f"Quien compra {src} se lleva también {dst} el {round(r['confidence'] * 100)} % de las veces "
+                    f"({num(round(r['lift'], 1))} veces más de lo normal). Pack a {eur(price)} (sueltos {eur(regular)}).",
         })
         if len(pack_ideas) >= 4:
             break
@@ -250,14 +375,29 @@ def analyze(data: dict) -> dict:
         if p["margin"] and p["margin"] < 35:
             recs.append({"kind": "revisar", "name": prod["name"], "text": f"{prod['name']} deja solo un {p['margin']} % de margen. Revisa el coste o súbelo a {eur(nice_price(price * 1.1, 'up'))}."})
         elif p["units"] >= hi and p["per_week"] >= 3:
-            np = nice_price(price * 1.06, "up")
-            if np > price:
+            newp = nice_price(price * 1.06, "up")
+            if newp > price:
                 extra = " y se está quedando sin stock" if p["product_id"] in low_lanes else ""
-                recs.append({"kind": "subir", "name": prod["name"], "text": f"{prod['name']} es de lo que más se vende ({num(p['per_week'])} por semana){extra}. Puedes probar a subirlo a {eur(np)}."})
+                recs.append({"kind": "subir", "name": prod["name"], "text": f"{prod['name']} es de lo que más se vende ({num(p['per_week'])} por semana){extra}. Puedes probar a subirlo a {eur(newp)}."})
         elif p["per_week"] < 1 and days >= 14:
             best = top_products[0]["name"] if top_products and top_products[0]["name"] != prod["name"] else None
             tip = f" o mételo en un pack con {best}" if best else ""
             recs.append({"kind": "bajar", "name": prod["name"], "text": f"{prod['name']} se vende poco (menos de 1 por semana). Prueba a bajarlo a {eur(nice_price(price * 0.9, 'down'))}{tip}."})
+    # elasticidad: solo si un producto se ha vendido a varios precios distintos
+    for k, by_price in price_pts.items():
+        prod = products.get(k) if isinstance(k, int) else None
+        if not prod or len(by_price) < 2:
+            continue
+        pts = [(pr, v[0] / max(1, len(v[1]))) for pr, v in by_price.items() if v[0] >= 5 and pr >= TEST_PRICE]
+        e = elasticity(pts)
+        if e is None:
+            continue
+        price = float(prod["price"])
+        if e > -0.6:
+            recs.append({"kind": "subir", "name": prod["name"], "text": f"{prod['name']}: cuando cambiaste el precio las ventas casi no variaron (elasticidad {num(round(e, 1))}). Aguanta una subida a {eur(nice_price(price * 1.08, 'up'))}."})
+        elif e < -1.5:
+            recs.append({"kind": "bajar", "name": prod["name"], "text": f"{prod['name']}: las ventas reaccionan mucho al precio (elasticidad {num(round(e, 1))}). Bajarlo a {eur(nice_price(price * 0.92, 'down'))} puede hacerte ganar más en total."})
+
     for pid, prod in products.items():
         if pid not in sold_ids and float(prod.get("price") or 0) >= TEST_PRICE and days >= 14 and summary["units"] >= 20:
             recs.append({"kind": "bajar", "name": prod["name"], "text": f"{prod['name']} no se ha vendido en {days} días. Cámbialo de carril (más a la vista), bájalo de precio o quítalo."})
@@ -280,6 +420,11 @@ def analyze(data: dict) -> dict:
             same = [x for x in data.get("lanes", []) if x.get("product_id") == l["product_id"]] or [l]
             per_day = rate.get(("p", l["product_id"]), 0) / len(same)
         per_day = per_day / days
+        # si hay prevision del producto, se usa (tiene en cuenta tendencia y dia de la semana)
+        fp = next((p for p in top_products if p["product_id"] == l.get("product_id")), None)
+        if fp and fp.get("next7"):
+            same = [x for x in data.get("lanes", []) if x.get("product_id") == l.get("product_id")] or [l]
+            per_day = fp["next7"] / 7 / len(same)
         left = int(l.get("stock") or 0)
         dleft = round(left / per_day, 1) if per_day > 0 else None
         restock.append({
@@ -305,6 +450,15 @@ def analyze(data: dict) -> dict:
             insights.append(f"La hora más fuerte es de {best_hour}:00 a {best_hour + 1}:00 y el mejor día, el {DAYS_FULL[best_day]}.")
         if summary["avg_ticket"]:
             insights.append(f"Cada compra deja de media {eur(summary['avg_ticket'])}. Los packs y el descuento por cantidad ayudan a subirlo.")
+        ups = [p["name"] for p in top_products if p.get("trend") == "sube" and p["units"] >= 5][:3]
+        downs = [p["name"] for p in top_products if p.get("trend") == "baja" and p["units"] >= 5][:3]
+        if ups:
+            insights.append("Cada vez se vende más: " + ", ".join(ups) + ".")
+        if downs:
+            insights.append("Están bajando: " + ", ".join(downs) + ".")
+        a_count = sum(1 for p in top_products if p.get("abc") == "A")
+        if a_count:
+            insights.append(f"{a_count} producto(s) hacen el 80 % de lo que facturas (clase A): que nunca falten.")
         soon = [r for r in restock if r["days_left"] is not None and r["days_left"] <= 3]
         if soon:
             insights.append(f"{len(soon)} carril(es) se quedarán vacíos en 3 días o menos: " + ", ".join(f"{r['name']} ({r['lane']})" for r in soon[:4]) + ".")
@@ -323,50 +477,12 @@ def analyze(data: dict) -> dict:
         "hours": [round(h, 2) for h in hours],
         "weekdays": [round(d, 2) for d in weekdays],
         "pack_ideas": pack_ideas,
+        "forecast": forecast[:10],
+        "engine": "numpy" if np is not None else "python",
         "recommendations": recs[:10],
         "restock": restock[:15],
         "insights": insights,
     }
-
-
-# ---------------------------------------------------------------- IA (opcional)
-def ai_comment(result: dict) -> str | None:
-    key = os.environ.get("ANTHROPIC_API_KEY")
-    if not key or result["summary"]["units"] == 0:
-        return None
-    compact = {
-        "resumen": result["summary"],
-        "mas_vendidos": result["top_products"][:8],
-        "packs": result["top_packs"],
-        "packs_sin_ventas": result["never_sold_packs"],
-        "compras_juntas": result["pack_ideas"],
-        "ventas_por_hora": result["hours"],
-        "ventas_por_dia_semana": dict(zip(DAYS_ES, result["weekdays"])),
-        "reposicion": result["restock"][:8],
-    }
-    prompt = (
-        "Eres el analista de una máquina expendedora en España (marca PRIMEPLUG) que vende condones, chuches, "
-        "palitos fluorescentes, vapers, baterías y alcoholímetros, sobre todo de noche y fines de semana. "
-        "Con estos datos reales de ventas, escribe en español sencillo (el dueño no es técnico) 4 o 5 recomendaciones "
-        "concretas y accionables: precios a probar, packs nuevos, qué reponer y qué quitar. Una línea por recomendación, "
-        "empezando con un guion. No inventes datos que no estén aquí.\n\n" + json.dumps(compact, ensure_ascii=False)
-    )
-    body = json.dumps({
-        "model": os.environ.get("ANALISIS_MODEL", "claude-sonnet-5-5"),
-        "max_tokens": 600,
-        "messages": [{"role": "user", "content": prompt}],
-    }).encode()
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=body,
-        headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=25) as r:
-            out = json.loads(r.read())
-        return "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text").strip() or None
-    except Exception:
-        return None
 
 
 # ---------------------------------------------------------------- HTTP (Vercel)
@@ -395,11 +511,9 @@ class handler(BaseHTTPRequestHandler):
                 return
             data = json.loads(self.rfile.read(n) or b"{}")
             demo = bool(data.get("demo"))
-            want_ai = data.get("ai", True)
             if demo:
                 data = demo_data(int(data.get("days") or 30))
             result = analyze(data)
-            result["ai"] = ai_comment(result) if want_ai else None
             result["demo"] = demo
             self._send(200, result)
         except Exception as e:  # nunca devolver trazas

@@ -70,7 +70,7 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader
         title="Análisis"
-        subtitle="Qué se vende más, a qué hora, qué packs funcionan y qué precios probar. Lo calcula un análisis en Python con tus ventas reales."
+        subtitle="Qué se vende más, a qué hora, qué packs funcionan y qué precios probar. Lo calcula Python con tus ventas reales: reglas de asociación, previsión de demanda y clasificación ABC. Gratis, sin servicios de pago."
       />
       <div className="flex flex-wrap items-center gap-2">
         {PERIODS.map((d) => (
@@ -109,12 +109,6 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Pro
                 <li key={i}>{t}</li>
               ))}
             </ul>
-            {a.ai && (
-              <div className="mt-3 rounded-2xl bg-brand-500/5 p-4">
-                <div className="mb-1 text-[13px] font-semibold text-brand-600">Recomendaciones de la IA</div>
-                <div className="whitespace-pre-line text-[14px] text-ink-2">{a.ai}</div>
-              </div>
-            )}
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
@@ -129,6 +123,17 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Pro
                       <div className="flex items-baseline gap-2">
                         <span className="w-5 text-ink-4">{i + 1}</span>
                         <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+                        {p.abc && (
+                          <span
+                            title={p.abc === "A" ? "Clase A: de lo que más factura" : p.abc === "B" ? "Clase B" : "Clase C: factura poco"}
+                            className={`rounded-md px-1.5 text-[11px] font-semibold ${p.abc === "A" ? "bg-brand-500/10 text-brand-600" : "bg-black/5 text-ink-3"}`}
+                          >
+                            {p.abc}
+                          </span>
+                        )}
+                        {p.trend && p.trend !== "estable" && (
+                          <span className={`text-[12px] ${p.trend === "sube" ? "text-sys-green" : "text-sys-red"}`}>{p.trend === "sube" ? "▲" : "▼"}</span>
+                        )}
                         <span className="text-ink-3">{p.units} uds.</span>
                         <span className="w-20 text-right font-medium">{euros(p.revenue)}</span>
                       </div>
@@ -177,7 +182,10 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Pro
                     <div key={i} className="rounded-2xl bg-black/[0.03] p-3 text-[14px]">
                       <div className="font-medium">{p.products.join(" + ")}</div>
                       <div className="text-ink-3">
-                        Comprados juntos {p.together} veces · sueltos {euros(p.regular)} → pack a <b className="text-ink">{euros(p.price)}</b>
+                        Juntos {p.together} veces · {p.confidence} % de las veces · {String(p.lift).replace(".", ",")}× más de lo normal
+                      </div>
+                      <div className="text-ink-3">
+                        Sueltos {euros(p.regular)} → pack a <b className="text-ink">{euros(p.price)}</b>
                       </div>
                     </div>
                   ))}
@@ -219,10 +227,33 @@ export default async function AnalisisPage({ searchParams }: { searchParams: Pro
           </div>
 
           <div className="card">
+            <h2 className="mb-1 text-[17px] font-semibold">Previsión de los próximos 7 días</h2>
+            <p className="mb-3 text-[13px] text-ink-3">Unidades que se espera vender, según la tendencia y el día de la semana.</p>
+            {a.forecast.length === 0 ? (
+              <p className="text-[14px] text-ink-3">Hace falta más historial de ventas.</p>
+            ) : (
+              <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                {a.forecast.map((f, i) => (
+                  <div key={i} className="flex items-baseline gap-2 text-[14px]">
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    <span className="font-medium">~{Math.round(f.next7)} uds.</span>
+                    <span
+                      className={`w-24 text-right text-[12px] ${f.trend === "sube" ? "text-sys-green" : f.trend === "baja" ? "text-sys-red" : "text-ink-4"}`}
+                    >
+                      {f.trend === "sube" ? `▲ sube ${f.trend_pct} %` : f.trend === "baja" ? `▼ baja ${Math.abs(f.trend_pct)} %` : "estable"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card">
             <h2 className="mb-1 text-[17px] font-semibold">Cuándo reponer</h2>
             <p className="mb-3 text-[13px] text-ink-3">Días que quedan hasta vaciarse cada carril, según lo que se vende.</p>
             <Restock a={a} />
           </div>
+          <p className="text-center text-[12px] text-ink-4">Calculado en Python{a.engine === "numpy" ? " con numpy" : ""} · sin servicios de pago</p>
         </>
       )}
     </div>

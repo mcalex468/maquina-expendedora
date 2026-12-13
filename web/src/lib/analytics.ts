@@ -14,16 +14,29 @@ export type Analysis = {
     tests_ignored: number;
     days: number;
   };
-  top_products: { name: string; units: number; revenue: number; profit: number; margin: number; share: number; per_week: number }[];
+  top_products: {
+    name: string;
+    units: number;
+    revenue: number;
+    profit: number;
+    margin: number;
+    share: number;
+    per_week: number;
+    abc?: "A" | "B" | "C";
+    next7?: number;
+    trend?: "sube" | "baja" | "estable";
+    trend_pct?: number;
+  }[];
   top_packs: { name: string; sold: number; revenue: number }[];
   never_sold_packs: string[];
   hours: number[];
   weekdays: number[];
-  pack_ideas: { products: string[]; together: number; regular: number; price: number; text: string }[];
+  pack_ideas: { products: string[]; together: number; confidence: number; lift: number; regular: number; price: number; text: string }[];
+  forecast: { name: string; next7: number; trend_pct: number; trend: "sube" | "baja" | "estable" }[];
+  engine: string;
   recommendations: { kind: "subir" | "bajar" | "revisar" | "pack"; name: string; text: string }[];
   restock: { machine: string; lane: number; name: string; stock: number; capacity: number; per_day: number; days_left: number | null }[];
   insights: string[];
-  ai: string | null;
   demo: boolean;
 };
 
