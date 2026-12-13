@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-export function Wordmark({ className = "" }: { className?: string }) {
+/** Logo PRIMEPLUG (imagen). size: altura en px. */
+export function Wordmark({ className = "", size = 22 }: { className?: string; size?: number }) {
   return (
-    <span className={`text-[19px] font-bold tracking-[0.18em] text-ink ${className}`}>
-      PRIME<span className="text-brand-500">PLUG</span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/logo.png" alt="PRIMEPLUG" width={Math.round((size * 741) / 148)} height={size} className={`block select-none ${className}`} style={{ height: size, width: "auto" }} />
   );
 }
 

@@ -5,7 +5,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4">
       <div className="w-full max-w-[400px]">
         <div className="mb-8 text-center">
-          <Wordmark className="text-[26px]" />
+          <Wordmark size={34} />
         </div>
         <div className="card p-8">
           <h1 className="text-[26px] font-semibold tracking-tightest">{title}</h1>

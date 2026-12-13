@@ -52,7 +52,7 @@ export default async function Inicio() {
       <PageHeader title={`Hola, ${user.name.split(" ")[0]}`} subtitle="Resumen de hoy" />
       {refunds.n > 0 && (
         <Link href="/pedidos?resultado=REFUND_PENDING" className="mb-6 block rounded-2xl bg-sys-orange/10 px-4 py-3 text-[14px] text-[#8a4a00]">
-          Hay <b>{refunds.n}</b> {refunds.n === 1 ? "producto cobrado" : "productos cobrados"} que no cayeron ({euros(refunds.total)}). Devuélvelos desde el portal de Nayax y márcalos aquí →
+          Hay <b>{refunds.n}</b> {refunds.n === 1 ? "producto cobrado que no cayó" : "productos cobrados que no cayeron"} ({euros(refunds.total)}). {refunds.n === 1 ? "Devuélvelo" : "Devuélvelos"} desde el portal de Nayax y márcalo aquí →
         </Link>
       )}
 
