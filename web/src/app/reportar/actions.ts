@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { one } from "@/lib/db";
+import { one, query } from "@/lib/db";
 import { createIncident, KINDS } from "@/lib/incidents";
 
 export type ReportState = { ok?: boolean; error?: string } | undefined;
@@ -33,6 +33,16 @@ export async function sendReport(_: ReportState, form: FormData): Promise<Report
     const ok = await one("SELECT 1 FROM machines WHERE id = $1", [machineId]);
     if (!ok) machineId = null;
   }
-  await createIncident({ machineId, source: "cliente", kind, orderRef: ref, contact, message, ip });
+  // Comparar con lo que registro el sensor de caida en esa compra
+  let flag = "";
+  if (ref) {
+    const lines = await query<{ result: string }>("SELECT result FROM sales WHERE order_ref = $1 OR client_id = $1", [ref]);
+    if (lines.length && lines.every((l) => l.result === "OK"))
+      flag = "POSIBLE AVISO FALSO: el sensor registró que cayó todo en esta compra.";
+    else if (!lines.length) flag = "No hay ninguna compra con ese código.";
+  } else if (["no_cayo", "atascado", "cobro"].includes(kind)) {
+    flag = "Aviso sin código de compra: comprueba en Pedidos si hubo algún fallo a esa hora.";
+  }
+  await createIncident({ machineId, source: "cliente", kind, orderRef: ref, contact, message, ip, flag });
   return { ok: true };
 }

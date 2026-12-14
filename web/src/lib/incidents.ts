@@ -19,14 +19,16 @@ export type IncidentIn = {
   message?: string;
   amount?: number;
   ip?: string;
+  /** Nota automatica (p.ej. "el sensor dice que cayo todo"): se guarda en notas y va en el aviso. */
+  flag?: string;
 };
 
 const BASE = process.env.PUBLIC_URL || "https://primeplug-panel.vercel.app";
 
 export async function createIncident(i: IncidentIn): Promise<number> {
   const row = await one<{ id: number }>(
-    `INSERT INTO incidents (machine_id, source, kind, order_ref, contact, message, amount, ip)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    `INSERT INTO incidents (machine_id, source, kind, order_ref, contact, message, amount, ip, notes)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
     [
       i.machineId,
       i.source,
@@ -36,6 +38,7 @@ export async function createIncident(i: IncidentIn): Promise<number> {
       (i.message ?? "").slice(0, 1000),
       Math.max(0, Number(i.amount) || 0),
       (i.ip ?? "").slice(0, 60),
+      i.flag ?? "",
     ]
   );
   const m = i.machineId
@@ -51,6 +54,7 @@ export async function createIncident(i: IncidentIn): Promise<number> {
     i.orderRef ? `Pedido: ${i.orderRef}` : "",
     i.message ? `Mensaje: ${i.message}` : "",
     i.contact ? `Contacto: ${i.contact}` : "",
+    i.flag ? `⚠️ ${i.flag}` : "",
     `Ver: ${BASE}/incidencias`,
   ].filter(Boolean);
   await sendAlert(lines.join("\n"));

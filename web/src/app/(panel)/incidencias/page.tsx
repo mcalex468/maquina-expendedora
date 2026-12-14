@@ -48,6 +48,7 @@ export default async function IncidenciasPage({ searchParams }: { searchParams: 
                   {r.status === "abierta" ? "Abierta" : "Resuelta"}
                 </Badge>
                 <Badge tone={r.source === "maquina" ? "orange" : "blue"}>{r.source === "maquina" ? "Detectada por la máquina" : "Aviso de cliente"}</Badge>
+                {r.notes.startsWith("POSIBLE AVISO FALSO") && <Badge tone="red">Posible aviso falso</Badge>}
                 <span className="text-[13px] text-ink-4">
                   {fecha(r.created_at)} · {r.machine_name ?? "Máquina desconocida"}
                 </span>
