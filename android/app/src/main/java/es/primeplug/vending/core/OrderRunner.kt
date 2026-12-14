@@ -1,6 +1,7 @@
 package es.primeplug.vending.core
 
 import es.primeplug.vending.protocol.Mdb
+import es.primeplug.vending.protocol.MdbEvent
 import es.primeplug.vending.protocol.Motor
 import java.util.Locale
 import java.util.concurrent.BlockingQueue
@@ -31,7 +32,9 @@ class OrderRunner(
     /** Cobro por producto (multi-vend): cada producto se cobra al caer; si no cae, no se cobra. */
     private val multiVend: Boolean = false,
     /** Espera de la aprobacion de los productos 2, 3... (sin volver a pasar la tarjeta). */
-    private val nextVendTimeoutMs: Long = 15_000
+    private val nextVendTimeoutMs: Long = 15_000,
+    /** Tiempo extra desde que se lee la tarjeta hasta que el banco responde. */
+    private val authExtraMs: Long = 45_000
 ) {
     val cancelRequested = AtomicBoolean(false)
     /** Fase y progreso (producto actual, total). */
@@ -52,7 +55,7 @@ class OrderRunner(
             log.log("VENTA", "Nayax no disponible. No se cobra nada.")
             return all(SaleResult.UNAVAILABLE)
         }
-        val ev = waitFor(mdb.events, payTimeoutMs, true) { it.event in setOf("05", "06", "04", "07", "08") }
+        val ev = waitPayment(payTimeoutMs, lines.size)
         if (ev == null) {
             val cancelled = cancelRequested.get()
             log.log("VENTA", if (cancelled) "Cancelada por el cliente." else "Sin pago a tiempo. Cancelando.")
@@ -183,6 +186,29 @@ class OrderRunner(
 
     private fun sleepQuiet(ms: Long) {
         try { Thread.sleep(ms) } catch (e: InterruptedException) { }
+    }
+
+    /**
+     * Espera la respuesta del pago. Cuando el lector avisa de que ha leido la tarjeta (inicio de sesion),
+     * se da mas tiempo: la autorizacion con el banco puede tardar ("Transfiriendo...") y no hay que cortarla.
+     */
+    private fun waitPayment(timeoutMs: Long, n: Int): MdbEvent? {
+        var end = System.currentTimeMillis() + timeoutMs
+        var processing = false
+        while (System.currentTimeMillis() < end) {
+            if (!processing && cancelRequested.get()) return null
+            val e = mdb.events.poll(200, TimeUnit.MILLISECONDS) ?: continue
+            if (e.event in setOf("05", "06", "04", "07", "08")) return e
+            if (e.event == "03" || e.event == "02" || e.event == "09") {
+                if (!processing) {
+                    processing = true
+                    log.log("VENTA", "Tarjeta leída, autorizando con el banco… (se espera hasta $authExtraMs ms más)")
+                    onStage?.invoke(SaleStage.PROCESSING, 0, n)
+                }
+                end = maxOf(end, System.currentTimeMillis() + authExtraMs)
+            }
+        }
+        return null
     }
 
     private fun <T> waitFor(q: BlockingQueue<T>, timeoutMs: Long, checkCancel: Boolean, predicate: (T) -> Boolean): T? {

@@ -1504,6 +1504,10 @@ class MainActivity : Activity() {
     }
 
     private fun onStage(stage: SaleStage, i: Int, n: Int) {
+        if (stage == SaleStage.PROCESSING) {
+            stageView?.text = "Procesando el pago…\nNo retires la tarjeta ni el móvil"
+            cancelButton?.visibility = View.GONE
+        }
         if (stage == SaleStage.DISPENSING) {
             stageView?.text = if (n > 1) "¡Pago aprobado!\nPreparando producto $i de $n…" else "¡Pago aprobado!\nPreparando tu producto…"
             if (i == 1) art("mascota_gracias")?.let { stageArt?.clearColorFilter(); stageArt?.setImageBitmap(it) } // la mascota "trabajando"

@@ -9,7 +9,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 enum class SaleResult { OK, DENIED, PAY_TIMEOUT, CANCELLED, DISPENSE_FAILED, UNAVAILABLE, REFUND_PENDING }
 
-enum class SaleStage { WAITING_PAYMENT, DISPENSING }
+/** PROCESSING: el lector ha leido la tarjeta y esta autorizando el pago con el banco. */
+enum class SaleStage { WAITING_PAYMENT, PROCESSING, DISPENSING }
 
 /** laneLooksEmpty = el motor giro pero el sensor no vio caer nada (carril vacio o atascado). */
 data class SaleOutcome(val result: SaleResult, val laneLooksEmpty: Boolean = false)
