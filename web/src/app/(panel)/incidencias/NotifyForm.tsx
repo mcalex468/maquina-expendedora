@@ -33,11 +33,16 @@ export function NotifyForm({ tg, tgChat, wa, waKey }: { tg: string; tgChat: stri
           <div className="font-medium">Telegram {tg && <span className="text-[13px] text-sys-green">· activo</span>}</div>
           <ol className="list-decimal space-y-1 pl-5 text-[13px] text-ink-3">
             <li>En Telegram habla con <b>@BotFather</b>, escribe /newbot y copia el <b>token</b>.</li>
-            <li>Abre tu bot nuevo y mándale cualquier mensaje.</li>
-            <li>Para saber tu número de chat, habla con <b>@userinfobot</b> y copia tu <b>Id</b>.</li>
+            <li>Abre tu bot nuevo, pulsa <b>Iniciar</b> y escríbele «hola».</li>
+            <li>
+              Pega el token y pulsa <b>«Detectar mi chat»</b>: el Id se rellena solo (o búscalo con @userinfobot).
+            </li>
           </ol>
           <input name="telegramToken" className="input" placeholder={tg ? `Token guardado (${tg})` : "Token del bot"} />
-          <input name="telegramChat" className="input" placeholder={tgChat ? `Chat guardado (${tgChat})` : "Id del chat"} />
+          <input name="telegramChat" className="input" placeholder={tgChat ? `Chat guardado (${tgChat})` : "Id del chat (o pulsa Detectar)"} />
+          <button className="btn-secondary w-full" name="detect" value="1" disabled={pending}>
+            Detectar mi chat y enviar prueba
+          </button>
           {tg && (
             <label className="flex items-center gap-2 text-[13px] text-ink-3">
               <input type="checkbox" name="clearTelegram" /> Quitar Telegram

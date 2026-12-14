@@ -35,9 +35,23 @@ export async function saveNotify(_: NotifyState, form: FormData): Promise<Notify
     waKey: v("waKey") || cur.waKey,
   };
   if (form.get("clearTelegram")) { next.telegramToken = ""; next.telegramChat = ""; }
+  // Detectar el Id del chat: el ultimo que escribio al bot
+  if (form.get("detect")) {
+    if (!next.telegramToken) return { error: "Pega primero el token del bot." };
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(next.telegramToken)}/getUpdates`, { cache: "no-store" });
+      const j = (await r.json()) as { ok: boolean; result?: { message?: { chat?: { id?: number } } }[] };
+      if (!j.ok) return { error: "El token no es válido. Cópialo otra vez de BotFather." };
+      const id = [...(j.result ?? [])].reverse().find((u) => u.message?.chat?.id)?.message?.chat?.id;
+      if (!id) return { error: "No encuentro tu chat. Abre tu bot en Telegram, pulsa Iniciar (o escríbele «hola») y vuelve a pulsar este botón." };
+      next.telegramChat = String(id);
+    } catch {
+      return { error: "No se pudo conectar con Telegram. Inténtalo otra vez." };
+    }
+  }
   if (form.get("clearWa")) { next.waPhone = ""; next.waKey = ""; }
   await setNotify(next);
-  if (form.get("test")) {
+  if (form.get("test") || form.get("detect")) {
     const r = await sendAlert("✅ PRIMEPLUG: mensaje de prueba. Los avisos de incidencias llegarán aquí.");
     const parts = [
       r.telegram === null ? null : `Telegram: ${r.telegram ? "enviado" : "ha fallado"}`,
