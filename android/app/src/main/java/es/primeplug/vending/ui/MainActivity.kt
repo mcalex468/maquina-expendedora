@@ -1573,10 +1573,20 @@ class MainActivity : Activity() {
     }
 
     /** QR + texto para avisar de un problema. */
-    private fun reportBox(ref: String?, text: String, sizeDp: Int, dark: Boolean): View? {
+    private fun reportBox(ref: String?, text: String, sizeDp: Int, dark: Boolean): View? =
+        qrBox(reportUrl(ref), ref, text, sizeDp, dark)
+
+    /** QR del tiquet de compra (comprobante: Codi de consum de Catalunya, art. 224-2). */
+    private fun ticketBox(ref: String?, sizeDp: Int): View? {
+        ref ?: return null
+        val base = Machine.store.config.serverUrl.trimEnd('/')
+        return qrBox("$base/ticket/$ref", null, "El teu tiquet\nTu ticket", sizeDp, false)
+    }
+
+    private fun qrBox(url: String, ref: String?, text: String, sizeDp: Int, dark: Boolean): View? {
         if (!catalog.fromServer) return null
         val px = dp(sizeDp)
-        val bmp = Images.qr(reportUrl(ref), px, Color.BLACK, Color.WHITE) ?: return null
+        val bmp = Images.qr(url, px, Color.BLACK, Color.WHITE) ?: return null
         val box = LinearLayout(this)
         box.orientation = LinearLayout.HORIZONTAL
         box.gravity = Gravity.CENTER_VERTICAL
@@ -1638,7 +1648,7 @@ class MainActivity : Activity() {
             col.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
             col.addView(label(if (clean) "Disfrútalo ✦" else sub, if (clean) 40f else 26f, if (clean) NEON_SOFT else NEON_TEXT, center = true))
             val m = artView("mascota_gracias")
-            col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(if (clean) 560 else 320)).apply { topMargin = dp(24) })
+            col.addView(m, LinearLayout.LayoutParams(MATCH_PARENT, dp(if (clean) 460 else 300)).apply { topMargin = dp(24) })
             arrowAnim = bob(m, 14, 1000)
             val tray = LinearLayout(this)
             tray.orientation = LinearLayout.HORIZONTAL
@@ -1647,9 +1657,16 @@ class MainActivity : Activity() {
             tray.addView(label(if (out.delivered > 1) "Recoge tus productos abajo" else "Recoge tu producto abajo", 28f, NEON_TEXT, bold = true)
                 .apply { setPadding(dp(16), 0, 0, 0) })
             col.addView(tray, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(12) })
-            if (!clean) reportBox(ref, "¿Algo no ha caído?\nEscanea y avísanos", 150, false)?.let {
-                col.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24) })
+            // tiquet de compra (y, si algo fallo, el QR para avisar), uno al lado del otro
+            val qrs = LinearLayout(this)
+            qrs.orientation = LinearLayout.HORIZONTAL
+            qrs.gravity = Gravity.CENTER
+            ticketBox(ref, 120)?.let { qrs.addView(it) }
+            if (!clean) reportBox(ref, "¿Algo no ha caído?\nEscanea y avísanos", 120, false)?.let {
+                qrs.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(20) })
             }
+            if (qrs.childCount > 0)
+                col.addView(qrs, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(20) })
         } else {
             val icon = label("!", 96f, Color.WHITE, bold = true, center = true)
             icon.background = rounded(Color.parseColor("#FF3B30"), 90)
@@ -1669,7 +1686,8 @@ class MainActivity : Activity() {
         val back8 = Runnable { if (!busy && content.childCount > 0 && content.getChildAt(0) === frame) { content.background = null; showStore() } }
         // si algo fallo, la pantalla se queda mas tiempo para que puedan escanear el QR
         val problem = refund.isNotEmpty() || notCharged.isNotEmpty() || out.result == SaleResult.DISPENSE_FAILED
-        ui.postDelayed(back8, if (problem) 20000 else if (good) 5000 else 8000)
+        // 10 s en "gracias" para dar tiempo a escanear el tiquet
+        ui.postDelayed(back8, if (problem) 20000 else if (good) 10000 else 8000)
     }
 
     // ================================================================ anuncios
