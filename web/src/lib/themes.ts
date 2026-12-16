@@ -124,7 +124,7 @@ export function readVisual(ui: Record<string, unknown> | null | undefined): AppV
     qrLabel: s("qrLabel", "Síguenos"),
     legalName: s("legalName", "PRIMEPLUG TECH SOLUTIONS S.L."),
     legalNif: s("legalNif"),
-    legalAddress: s("legalAddress"),
+    legalAddress: s("legalAddress", "C/ Lepant, 270"),
     legalPhone: s("legalPhone", "602 626 584"),
     idleSeconds: Math.min(600, Math.max(10, Number(u.idleSeconds) || 45)),
     bannerSeconds: Math.min(60, Math.max(3, Number(u.bannerSeconds) || 6)),
