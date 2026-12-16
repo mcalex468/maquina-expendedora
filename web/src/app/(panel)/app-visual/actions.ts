@@ -31,6 +31,10 @@ export async function saveVisual(machineId: number, v: AppVisual) {
     website: url(v.website) || text(v.website, 120),
     reviews: url(v.reviews),
     qrLabel: text(v.qrLabel, 30),
+    legalName: text(v.legalName, 80),
+    legalNif: text(v.legalNif, 20),
+    legalAddress: text(v.legalAddress, 140),
+    legalPhone: text(v.legalPhone, 30),
     idleSeconds: Math.min(600, Math.max(10, Math.round(Number(v.idleSeconds) || 45))),
     bannerSeconds: Math.min(60, Math.max(3, Math.round(Number(v.bannerSeconds) || 6))),
   };

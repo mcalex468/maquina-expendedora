@@ -315,6 +315,30 @@ export function VisualEditor({
                 placeholder="https://linktr.ee/primeplug · Instagram · reseñas de Google"
               />
             </div>
+            <div className="sm:col-span-2 mt-2 rounded-2xl bg-black/[0.03] p-4">
+              <div className="mb-1 text-[15px] font-semibold">Datos legales (obligatorios)</div>
+              <p className="mb-3 text-[13px] text-ink-3">
+                Salen pequeños abajo a la derecha. La ley obliga a mostrar quién vende y una dirección y teléfono para reclamaciones.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="label">Razón social</label>
+                  <input className="input" value={v.legalName} onChange={(e) => set("legalName", e.target.value)} placeholder="PRIMEPLUG TECH SOLUTIONS S.L." />
+                </div>
+                <div>
+                  <label className="label">NIF / CIF</label>
+                  <input className="input" value={v.legalNif} onChange={(e) => set("legalNif", e.target.value)} placeholder="B12345678" />
+                </div>
+                <div>
+                  <label className="label">Dirección para reclamaciones</label>
+                  <input className="input" value={v.legalAddress} onChange={(e) => set("legalAddress", e.target.value)} placeholder="C/ ..., 08172 Sant Cugat del Vallès" />
+                </div>
+                <div>
+                  <label className="label">Teléfono de reclamaciones</label>
+                  <input className="input" value={v.legalPhone} onChange={(e) => set("legalPhone", e.target.value)} placeholder="600 000 000" />
+                </div>
+              </div>
+            </div>
             <div>
               <label className="label">Texto bajo el QR</label>
               <input
@@ -721,6 +745,15 @@ function Preview({
                       {v.qrLabel}
                     </span>
                   </>
+                )}
+                {(v.legalName || v.legalPhone) && (
+                  <span className="mt-0.5 block text-right text-[5px] leading-[7px]" style={{ color: t.muted }}>
+                    {[v.legalName, v.legalNif && `NIF ${v.legalNif}`].filter(Boolean).join(" · ")}
+                    {v.legalAddress && <br />}
+                    {v.legalAddress}
+                    {v.legalPhone && <br />}
+                    {v.legalPhone && `Reclamacions / Reclamaciones: ${v.legalPhone}`}
+                  </span>
                 )}
               </div>
             </div>

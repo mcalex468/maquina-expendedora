@@ -90,6 +90,11 @@ export type AppVisual = {
   website: string;
   reviews: string; // enlace del QR del pie (Linktree, Instagram, resenas...)
   qrLabel: string;
+  // Datos legales obligatorios en la maquina (Ley 7/1996 art. 50; Codi de consum art. 224-2)
+  legalName: string;
+  legalNif: string;
+  legalAddress: string;
+  legalPhone: string;
   idleSeconds: number;
   bannerSeconds: number;
 };
@@ -117,6 +122,10 @@ export function readVisual(ui: Record<string, unknown> | null | undefined): AppV
     website: s("website"),
     reviews: s("reviews"),
     qrLabel: s("qrLabel", "Síguenos"),
+    legalName: s("legalName", "PRIMEPLUG TECH SOLUTIONS S.L."),
+    legalNif: s("legalNif"),
+    legalAddress: s("legalAddress"),
+    legalPhone: s("legalPhone", "602 626 584"),
     idleSeconds: Math.min(600, Math.max(10, Number(u.idleSeconds) || 45)),
     bannerSeconds: Math.min(60, Math.max(3, Number(u.bannerSeconds) || 6)),
   };

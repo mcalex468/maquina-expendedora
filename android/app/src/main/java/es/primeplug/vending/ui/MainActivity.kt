@@ -1311,6 +1311,16 @@ class MainActivity : Activity() {
             right.addView(qr, LinearLayout.LayoutParams(dp(110), dp(110)).apply { gravity = Gravity.END })
             if (v.qrLabel.isNotBlank()) right.addView(label(v.qrLabel, 14f, pal.muted, center = true).apply { gravity = Gravity.END })
         }
+        // datos legales obligatorios (quien vende + direccion y telefono de reclamaciones), en catalan y castellano
+        val legal = listOf(
+            listOf(v.legalName, v.legalNif.let { if (it.isBlank()) "" else "NIF $it" }).filter { it.isNotBlank() }.joinToString(" · "),
+            v.legalAddress,
+            v.legalPhone.let { if (it.isBlank()) "" else "Reclamacions / Reclamaciones: $it" }
+        ).filter { it.isNotBlank() }
+        if (legal.isNotEmpty()) right.addView(label(legal.joinToString("\n"), 11f, pal.muted).apply {
+            gravity = Gravity.END
+            setPadding(0, dp(6), 0, 0)
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
         row.addView(right, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         return row
     }

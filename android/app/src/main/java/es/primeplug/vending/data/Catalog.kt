@@ -91,6 +91,10 @@ data class Visual(
     val website: String = "",
     val reviews: String = "", // enlace del QR del pie
     val qrLabel: String = "Síguenos",
+    val legalName: String = "",
+    val legalNif: String = "",
+    val legalAddress: String = "",
+    val legalPhone: String = "",
     val idleSeconds: Int = 45,
     val bannerSeconds: Int = 6
 ) {
@@ -275,6 +279,10 @@ data class Catalog(
                 website = v.optString("website"),
                 reviews = v.optString("reviews"),
                 qrLabel = v.optString("qrLabel", "Síguenos"),
+                legalName = v.optString("legalName", ""),
+                legalNif = v.optString("legalNif", ""),
+                legalAddress = v.optString("legalAddress", ""),
+                legalPhone = v.optString("legalPhone", ""),
                 idleSeconds = v.optInt("idleSeconds", 45).coerceIn(10, 600),
                 bannerSeconds = v.optInt("bannerSeconds", 6).coerceIn(3, 60)
             )
